@@ -1,0 +1,5 @@
+*.bin binary
+*.zip binary
+*.md text eol=lf
+*.h text eol=lf
+expected.txt text eol=lf
