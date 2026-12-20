@@ -1,0 +1,1 @@
+Stage 1 Member 1 - software-only milestone. PlatformIO esp32dev build passed. Laptop formatter matched expected output. Hardware testing pending: board configuration, flashing, serial capture, timing and wrap are unverified. USB only; keep the car disconnected.
