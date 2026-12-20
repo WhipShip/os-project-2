@@ -1,14 +1,14 @@
 # CarTap
 
-Stage 1 · **ESP32 → USB → Linux `can0` → terminal**.
+**ESP32 → USB → Linux `can0` → terminal**
 
-**USB power only. Leave the car disconnected.**
-
-| Member | Start here | First check |
+| Member | [Stage 1 · Replay](stage-1/) | [Stage 2 · Record and replay](stage-2/) |
 |---|---|---|
-| 1 | [ESP32 firmware](stage-1/1-firmware/) | Compare 49 serial lines |
-| 2 | [C parser](stage-1/2-parser/) | Parse valid and broken lines |
-| 3 | [Kernel driver](stage-1/3-driver/) | Register discipline 29 |
-| 4 · Moataz | [Terminal translator](stage-1/4-translator/) | Run `make test` in the translator folder |
+| 1 | [Firmware](stage-1/1-firmware/) | [Passive capture](stage-2/1-capture/) |
+| 2 | [Parser](stage-1/2-parser/) | [Flash storage and BOOT](stage-2/2-storage/) |
+| 3 | [Kernel driver](stage-1/3-driver/) | [File export](stage-2/3-export/) |
+| 4 · Moataz | [Translator](stage-1/4-translator/) | [Round-trip checks](stage-2/4-verification/) |
 
-[Team demo](stage-1/) · [Shared files](stage-1/shared/) · [Full guide, Stages 1–3](docs/build-guide.md)
+**Desk work uses USB power only.** Disconnect the car before connecting USB.
+
+[Stage 1 demo](stage-1/) · [Stage 2 checklist](stage-2/shared/checklist.md) · [Full build guide](docs/build-guide.md)

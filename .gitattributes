@@ -6,3 +6,5 @@ expected.txt text eol=lf
 *.c text eol=lf
 *.sh text eol=lf
 Makefile text eol=lf
+*.hpp text eol=lf
+stage-2/shared/practice.txt text eol=lf

@@ -1,0 +1,8 @@
+/firmware/.pio/
+/firmware/practice.bin
+/translator/translate
+/translator/check-decoder
+/translator/check-pack
+*.raw
+*.bin
+!shared/practice.bin
