@@ -11,4 +11,4 @@ Save 128 frames on the ESP32. Recover them through the Stage 1 driver after a po
 
 **Desk first.** Pass the [checklist](shared/checklist.md) before any vehicle connection. Keep USB disconnected in the car.
 
-[Shared interfaces](shared/contract.md) · [Practice recording](shared/practice.bin) · [Stage 1 demo](../stage-1/)
+[Shared interfaces](shared/contract.md) · [Proposed final behavior (needs team approval)](shared/proposal.md) · [Practice recording](shared/practice.bin) · [Stage 1 demo](../stage-1/)

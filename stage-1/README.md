@@ -2,6 +2,8 @@
 
 **USB only. Keep the car disconnected.** [Hardware checklist](3-driver/verification.md#hardware-sign-off)
 
+**Status:** Member 1's board is flashed and [verified over USB](1-firmware/verification.md). The full pipeline below has not yet been run on hardware.
+
 1. **Member 1** flashes the recording and passes the CP2102 to Ubuntu.
 2. **Member 3** [attaches the driver](3-driver/README.md) and brings up `can0`.
 3. **Member 2** runs `candump can0`.
