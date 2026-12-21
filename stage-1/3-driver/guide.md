@@ -202,6 +202,8 @@ Count only useful data bytes using `f.len` when `f` is a structure. The receive 
 
 ## Run and stop in this order
 
+For the submitted source, start at the repository root and use `cd stage-1/3-driver/cartap-mini` instead of `cd ~/cartap-mini` below. See the [short run instructions](README.md).
+
 Use a clean guest terminal for each column of activity. At the desk close Windows monitors, select **VirtualBox → Devices → USB → Silicon Labs CP2102**, and close all guest raw serial readers. Check the current port each time. These steps retain the [reference attachment settings](https://github.com/WhipShip/os-project/blob/main/run-with-esp32.md). Ensure the old module is unloaded before rebuilding.
 
 **Terminal A · build and hold the port**

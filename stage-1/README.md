@@ -1,9 +1,9 @@
 # Stage 1 · Team demo
 
-**USB only. Keep the car disconnected.**
+**USB only. Keep the car disconnected.** [Hardware checklist](3-driver/verification.md#hardware-sign-off)
 
 1. **Member 1** flashes the recording and passes the CP2102 to Ubuntu.
-2. **Member 3** [attaches the driver](3-driver/guide.md#run-and-stop-in-this-order) and brings up `can0`.
+2. **Member 3** [attaches the driver](3-driver/README.md) and brings up `can0`.
 3. **Member 2** runs `candump can0`.
 4. **Moataz** opens a second terminal at the repo root.
 

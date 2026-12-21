@@ -42,9 +42,10 @@ For Stage 1, use the ESP32 replay firmware on USB power with the car disconnecte
 
 **If the driver already exposes an active interface, go straight to Terminal C.** Otherwise follow the [team build guide](../../docs/build-guide.md) as summarized below.
 
-### Terminal A — Member 3, from the team root containing module/
+### Terminal A — Member 3, from the repository root
 
 ```bash
+cd stage-1/3-driver/cartap-mini
 make -C /lib/modules/$(uname -r)/build M="$PWD/module" W=1 modules
 sudo modprobe -a can can_raw can_dev
 sudo insmod module/cartap.ko

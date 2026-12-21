@@ -1,8 +1,17 @@
 # 3 · Kernel driver
 
-[Step-by-step guide](guide.md) · [Offline ZIP](https://raw.githubusercontent.com/WhipShip/os-project-2/main/stage-1/3-driver/member-3.zip)
+[Module source](cartap-mini/module/) · [Verification](verification.md) · [Guide](guide.md) · [Offline guide](member-3.zip)
 
-1. Load and unload `cartap.ko` in Ubuntu. Confirm `cartap` appears in `/proc/tty/ldiscs` while loaded.
-2. Attach the ESP32, link Member 2’s parser and check `candump can0`.
+**Ubuntu VM · USB only · Car disconnected.** From the repo root, with matching kernel headers installed, run the following in Terminal A.
 
-[Team demo](../README.md)
+```bash
+cd stage-1/3-driver/cartap-mini
+make -C /lib/modules/$(uname -r)/build M="$PWD/module" W=1 modules
+sudo modprobe -a can can_raw can_dev
+sudo insmod module/cartap.ko
+sudo ldattach -d -s 921600 29 /dev/ttyUSB0
+```
+
+Use the actual serial port. Leave A running. In Terminal B, check the new name with `ip -br link` and run `sudo ip link set can0 up`.
+
+[Run both readers](../README.md). To stop, close the readers, run `sudo ip link set can0 down`, press Ctrl+C in A, then run `sudo rmmod cartap`.
