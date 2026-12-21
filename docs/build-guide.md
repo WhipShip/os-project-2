@@ -34,7 +34,7 @@ Stage 3   live CAN receiver ──┘                                  │
                                             candump             translator
 ```
 
-The three sources are alternatives. Only the ESP32 plays data. The laptop flashes a recording beforehand and reads the resulting stream. No laptop playback process, virtual device or software vehicle model is involved.
+The three sources are alternatives. Only the ESP32 plays data. Stage 1 embeds the clip at build time. Stage 2 can recover a recording from flash without another upload. No laptop playback process, virtual device or software vehicle model is involved.
 
 ### 2. Details to retain from the reference
 
@@ -44,7 +44,7 @@ The paths below refer to the [original CarTap repository](https://github.com/Whi
 |---|---|---|
 | Board and build | 30-pin ESP32. PlatformIO platform `espressif32`, board `esp32dev`, Arduino framework, monitor speed 921600. Use the toolchain already installed on the working laptop. | [code/firmware/platformio.ini](https://github.com/WhipShip/os-project/blob/main/code/firmware/platformio.ini) |
 | Controller | Espressif calls the controller the Two-Wire Automotive Interface (TWAI). General-purpose input/output (GPIO) 4 is transmit (TX), GPIO5 is receive (RX). The bus setting is 500,000 bits/s. This is a starting assumption for a particular car. | [code/firmware/src/main.cpp](https://github.com/WhipShip/os-project/blob/main/code/firmware/src/main.cpp) |
-| Other pins | BOOT button GPIO0, mode and activity light-emitting diodes (LEDs) GPIO26 and GPIO27. GPIO32 senses battery voltage via an external divider. Leave it unused or input-only without internal pulls. | [main.cpp](https://github.com/WhipShip/os-project/blob/main/code/firmware/src/main.cpp) |
+| Other pins | BOOT button GPIO0, mode and activity light-emitting diodes (LEDs) GPIO26 and GPIO27. GPIO32 is a candidate for supply sensing only after verifying the divider and ranges. Leave it unused or input-only without internal pulls. | [main.cpp](https://github.com/WhipShip/os-project/blob/main/code/firmware/src/main.cpp) |
 | Serial | 921600 baud, eight data bits, no parity, one stop bit (8N1), no flow control. A baud is one symbol per second. Here each symbol carries one bit. | [main.cpp](https://github.com/WhipShip/os-project/blob/main/code/firmware/src/main.cpp) and [run-with-esp32.md](https://github.com/WhipShip/os-project/blob/main/run-with-esp32.md) |
 | VM | Close Windows serial tools. VirtualBox → Devices → USB → Silicon Labs CP2102, vendor/product `10c4:ea60`. Expect `cp210x` and usually `/dev/ttyUSB0`. | [run-with-esp32.md](https://github.com/WhipShip/os-project/blob/main/run-with-esp32.md) |
 | Driver | `cartap.ko` registers discipline 29. Attaching it creates `can0` if that name is free. Bringing it up enables delivery. | [code/module/cartap.c](https://github.com/WhipShip/os-project/blob/main/code/module/cartap.c) and [before-after-demo.md](https://github.com/WhipShip/os-project/blob/main/before-after-demo.md) |
@@ -122,7 +122,7 @@ There is **no timestamp inside these 16 bytes**. For a Linux receive time, use t
 | 5 | 1 | Binary length 0–8, so eight is `08` hex, not the character `8` |
 | 6–13 | 8 | Binary data in bus order, zero-filled after the length |
 
-Concatenate **14-byte records**, no header, separators, timestamps or footer. Reject empty files, incomplete records, invalid tags, out-of-range IDs, invalid lengths and nonzero padding. Use shifts and byte indexing, never dump a compiler's C structure to disk. Replay one record every 100 milliseconds in order, then repeat. The speed is deliberately slowed for reading. Preserve the original log separately if timing matters later.
+Concatenate **14-byte records**, no header, separators, timestamps or footer. Reject empty files, incomplete records, invalid tags, out-of-range IDs, invalid lengths and nonzero padding. Use shifts and byte indexing, never dump a compiler's C structure to disk. Stage 1 repeats the clip with a 100 millisecond delay between records. Stage 2 sends one batch per replay request. The speed is deliberately slowed for reading. Preserve the original log separately if timing matters later.
 
 **Included data.** [clip.bin](../stage-1/shared/clip.bin) contains 49 recorded frames, 686 bytes. [expected.txt](../stage-1/shared/expected.txt) contains the corresponding 49 serial lines, 1,666 bytes including LF. It is a comparison file only. The source is [Tombasium's Prius data collection](https://github.com/Tombasium/OBD2-Prius3-Python), [recorded log](https://github.com/Tombasium/OBD2-Prius3-Python/blob/master/candump-2019-10-04_125707%20-%20Copy.log), one-based lines 40000–40549. Keep line 40000 as a short frame and then only IDs `1C4` and `0B4` in order. There are 24 of each. Payloads are unchanged. These are external Prius observations, not measurements of your vehicle. The Corolla rules below are example interpretations.
 
@@ -134,6 +134,8 @@ Concatenate **14-byte records**, no header, separators, timestamps or footer. Re
 | Terminal using the reference profile | `0x0676 = 1654`, then `1654 × 0.78125 = 1292.1875` revolutions per minute (RPM) |
 
 ## Stage 1 — Working replay through the physical ESP32
+
+**Current status.** [Member 1 verified two serial cycles and power-cycle recovery](../stage-1/1-firmware/verification.md). Physical timing was inconclusive. For the submitted code use the [team demo](../stage-1/) and [driver run instructions](../stage-1/3-driver/README.md). The teaching steps below assume a fresh build directory.
 
 **Goal.** Deliver the minimum viable product (MVP). One flashed board sends recorded data through your own `cartap.ko` to two independent readers, including a terminal translator. Leave the On-Board Diagnostics II (OBD-II) connector completely disconnected.
 
@@ -410,95 +412,40 @@ Compare the contiguous sequence beginning at `247` in both readers. Expected con
 
 ## Stage 2 — Capture on the ESP32 and bring the recording back
 
-**Goal.** Save one short, ordered recording in the ESP32's own flash while powered only by the vehicle. Disconnect it, return to the desk, recover the file through Stage 1, and reflash it as a new replay clip. This stage needs no simultaneous car and laptop power.
+**Goal.** Record another 128-frame batch on demand, preserve the last verified recording during replacement and replay one batch per request at the desk. This is a design for the team to implement. Keep Stage 1 available for the demo.
 
-### Safety gate before any vehicle connection
-
-> **Keep the laptop unplugged from the ESP32 during standalone capture.** The team’s hardware notes report continuity and a zero diode reading both ways between USB supply and the board power input. Treat those supplies as directly connected. A battery-powered laptop still supplies USB power. Do not rely on improvised tape. Espressif also warns against simultaneous supplies on its [development board](https://docs.espressif.com/projects/esp-idf/en/v5.2/esp32/hw-reference/esp32-devkitc.html). Your carrier's exact wiring controls what is safe.
-
-1. Use only an authorized, parked vehicle. Do all flashing and inspection at the desk, with the vehicle plug disconnected. Remove the **desk** 120 ohm resistor across OBD-II pins 6 and 14 before any car connection. Do not alter the car's existing termination or wiring. Check the actual carrier's connector, supply and ground arrangement with the lab supervisor.
-2. Verify the chip marking is **SN65HVD230**. The team’s hardware notes report MODE position 2, toward the chip, raised its `R_S` control pin to 3.3 volts. [Texas Instruments](https://www.ti.com/product/SN65HVD230/part-details/SN65HVD230D) specifies that a high level disables this model's driver while retaining its receiver. Use that **verified receive-only hardware setting** for the vehicle, including startup and reset. This intentionally changes the old bench setting. Confirm the switch routing and high level on this board at the desk before connecting. If uncertain, stay at the desk. Do not switch to a transmitting mode to troubleshoot silence.
-3. Independently enforce `TWAI_MODE_LISTEN_ONLY` in firmware. [Espressif's controller documentation](https://docs.espressif.com/projects/esp-idf/en/v4.4.8/esp32/api-reference/peripherals/twai.html) states that this suppresses transmissions, acknowledgment bits and error frames. No-acknowledgment mode can still send. Setting the transmit queue length to zero only saves storage. The Linux interface label cannot prove physical silence. SocketCAN may also echo locally generated traffic to other sockets. Run only receive clients and never interpret a local echo as a bus observation.
-4. Check the exact image you flashed. No demo transmission, diagnostic requests, automatic mode switching or transmit fallback. Failure to initialize must stop capture. Never run a send test on a car. If a check fails, demonstrate stored data only.
+[Shared contract](../stage-2/shared/contract.md) · [Decisions and acceptance criteria](../stage-2/shared/proposal.md) · [Safety gates](../stage-2/shared/checklist.md)
 
 ### Divide the work
 
-| Owner | Learn first, in order | Build and test independently |
-|---|---|---|
-| Member 1 | A controller queues received frames. A blocking receive waits for data up to a limit. A filter chooses which frames are accepted. | Configure listen-only reception. Write a conversion from one TWAI message to a 14-byte record. Test it on a literal message without starting the controller. |
-| Member 2 | Temporary memory disappears on reset. Non-volatile storage (NVS) survives it. A blob is a fixed sequence of bytes. | Own storage, validation, one-shot replay and the BOOT button. Test with the desk seed described below. |
-| Member 3 | Frame flags are separate from an ID. A binary file requires explicit byte order and exact write counts. | Add `--save 128 capture.bin` to the socket tool in a separate `user/save.c`. Test the packing helper against record 2 before the board is ready. |
-| Member 4 | The source and capture conditions determine what the recording proves. A round trip must preserve every byte in order. | Prepare the safety checklist, check the selected firmware build, run the desk round trip and record source, date, frame count, rate assumption and unknown IDs in a sidecar note. |
+| Member | Build and verify |
+|---|---|
+| [1 · Capture](../stage-2/1-capture/guide.md) | Document the physical transmit lock and mode input. Collect 128 frames in listen-only mode within 30 seconds. |
+| [2 · Storage](../stage-2/2-storage/guide.md) | Interpret BOOT at runtime. Write to the inactive slot, verify all bytes and only then change the selector. |
+| [3 · Export](../stage-2/3-export/guide.md) | Keep the kernel protocol unchanged. Export one complete batch from a CAN socket with `--save 128`. |
+| [4 · Verification](../stage-2/4-verification/guide.md) | Check two exports, a second recording, recovery before and during selector updates and ambiguous mode handling. |
 
-### Build in this order
+### Build order
 
-**1. Define one bounded capture.** Use 128 records, exactly `128 × 14 = 1792` bytes, in one static array in random-access memory (RAM). Save a single blob only after receiving all 128. At 1,000 frames per second that is only 0.128 seconds. This proves capture, not a drive log. Keep capture order. Retain both F and E. Do not infer elapsed time from the replay.
-
-**2. Prove persistence on the desk first.** Use Arduino [Preferences](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/preferences.html), namespace `cartap`. Let a desk-only build store the first 49 supplied records under a separate key `practice`. For the 128-record export rehearsal, clear only the practice key at the desk and use the same 49 records twice followed by the first 30, all from the physical board's embedded clip. This is a storage check. Keep the real `capture` key separate. Refuse to replace an existing vehicle capture until exported and deliberately cleared at the desk.
-
-```cpp
-Preferences store;                // include <Preferences.h>
-// Open namespace "cartap" and check success.
-// Check getBytesLength(key) before reading or writing.
-// After collecting the entire batch, call putBytes(key, buffer, size).
-// Require the returned size, read back with getBytes and compare.
-// Mark success only on a byte-for-byte match. End the session.
-```
-
-**3. Make the control behavior explicit.** On every boot look for the selected saved key first. With a valid blob, leave TWAI off and wait. A BOOT press **after startup** sends that batch once through the Stage 1 formatter, 100 milliseconds per record, then returns to waiting. Require a release before the next press. If the stored size or contents are wrong, signal failure and preserve them. With no saved key, only the dedicated capture build may arm the receiver. Wait for a BOOT press after startup to begin the 30-second window, so power-up checks at the desk cannot accidentally start a capture. An empty desk build must stay idle. Keep the practice key at one fixed test size per run. An existing key with a failed length read is an error. Check `isKey` separately before deciding the key is absent.
-
-Use GPIO0 with an internal pull-up. A button press reads low. Wait for stable input for about 50 milliseconds so switch bounce gives one event. Holding BOOT during reset may enter the bootloader. Assign GPIO26 to indicate armed, GPIO27 steady for verified save, and a visibly different blinking pattern for failure. Test the actual LED polarity first.
-
-**4. Implement the receiver using the same driver family as the repo.** Include `<driver/twai.h>`. GPIO4 is required by the configuration even though the controller stays silent. Use explicit configuration types with the initialization macros.
-
-```cpp
-twai_general_config_t g = TWAI_GENERAL_CONFIG_DEFAULT(
-    GPIO_NUM_4, GPIO_NUM_5, TWAI_MODE_LISTEN_ONLY);
-g.tx_queue_len = 0;
-g.rx_queue_len = 32;
-twai_timing_config_t timing = TWAI_TIMING_CONFIG_500KBITS();
-twai_filter_config_t filter = TWAI_FILTER_CONFIG_ACCEPT_ALL();
-// Check twai_driver_install(&g, &timing, &filter), then twai_start().
-// Collect with twai_receive(&msg, pdMS_TO_TICKS(100)) and a deadline.
-```
-
-The system schedules work in units called ticks. `pdMS_TO_TICKS` converts milliseconds to those units. Check for `ESP_OK` before accessing `msg`. A timeout means no message arrived in that wait. Any other error should stop the attempt. Skip `msg.rtr` and lengths above 8. Read `msg.extd`, `msg.identifier`, `msg.data_length_code` and only the valid bytes of `msg.data`. Validate and pad like `clip.bin`. If no complete batch arrives within 30 seconds, indicate failure and save nothing. Stop and uninstall TWAI after collection, before writing flash. Check results and never reinitialize it in a different mode. Do not write flash once per frame.
-
-**5. Export through the kernel path.** Add a save mode that captures every valid data frame, including unknown IDs. For each frame write the tag, its masked ID in big-endian order, length and zero-padded data. Check each write and final close. Use a new output file and report an incomplete transfer. Never use `fwrite(&f, sizeof f, 1, ...)` for the recording.
-
-```text
-socket frame → check flags and length → pack 14 bytes → write exactly 14
-after N complete records → close successfully → report saved count
-```
-
-Start the board at the desk, attach and bring up the network link as before. Start `candump can0` and `./translate can0 --save 128 capture.bin` **before** pressing BOOT. A quiet wait ensures capture starts at record zero. Only the save process writes the file. Allow at least 13 seconds. If a frame is missed, cancel that run, restart with a new file and repeat the button press. There is no transfer end marker in the serial protocol.
-
-**6. Test together before the car.** For a 128-record practice seed, create the expected comparison file locally. These commands only compare files. They never send bytes to the driver.
-
-```bash
-{ cat clip.bin clip.bin; head -c 420 clip.bin; } > practice-reference.bin
-wc -c capture.bin
-cmp practice-reference.bin capture.bin
-```
-
-Expect 1792 and a silent comparison. Disconnect and reconnect USB, repeat the export to a second file and compare again. The saved key must survive. For the initial 49-record check, use `--save 49` and compare directly with `clip.bin`.
-
-**7. Record for real only after the gate passes.** Flash the capture build at the desk with an empty `capture` key. Disconnect USB completely. Use the verified passive carrier and the vehicle supply alone. After startup press BOOT once to capture. Wait for a verified save or a clear failure indication before disconnecting. Back at the desk power only by USB. Do not reflash or erase before export. Use `umask 077` in the guest before saving vehicle data. Export twice and compare. Archive the original privately. In a copy of the Stage 1 project replace `firmware/clip.bin` with the exported file, rebuild, flash at the desk and rerun the same two readers. Never overwrite the known-good project.
+1. Complete the two-reader Stage 1 hardware test first. Use USB only on the desk. Never connect the laptop and vehicle supplies together.
+2. Build practice mode. Power-cycle and export twice through the unchanged kernel module. Both files must match [practice.bin](../stage-2/shared/practice.bin). Each batch has 1792 binary bytes and 4352 serial bytes.
+3. Test replacement in an isolated namespace. Verify that storage failures preserve the previous data. After an uncertain selector write, verify the persisted selection on restart before claiming success.
+4. Build one field image for both capture and replay. Follow the contract for verified mode sensing or deliberate manual gestures. Idle is the default. Never treat an existing recording as the mode switch.
+5. Pass the physical and software safety gates before any parked, authorized vehicle session. Record on vehicle power alone. Return to USB power only after completely disconnecting the car. Export privately without reflashing.
 
 ### Done when
 
-- [ ] Practice data survives a power cycle and both exports compare exactly with the input.
-- [ ] A saved batch cannot be overwritten by rebooting. Failure cannot be mistaken for a successful save.
-- [ ] For a **vehicle capture** claim, the safety checks passed, the ESP32 saved an actual batch, and two desk exports match.
-- [ ] The exported recording can be embedded again, sent over USB by the ESP32 and read through the unchanged kernel module.
+- [ ] Two independent practice exports match after loss of power.
+- [ ] The field mode, busy button, repeated recordings, timeout, invalid storage and uncertain selector cases have [recorded results](../stage-2/shared/verification.md).
+- [ ] For a vehicle claim, the physical lock was verified and two exports of an actual passive capture match.
 
-**If you stop here, say** “We collected a finite batch, saved it once in flash and replayed it after removing vehicle power. The driver and reader use the same format throughout.” If only the practice round trip passed, say “We verified persistence and byte-for-byte recovery with the public recording. Vehicle capture is still untested.” A stored batch can be valid even when no familiar IDs appeared.
+**Demo** — State the origin of the batch. A successful practice round trip demonstrates persistence and export. Vehicle capture requires separate evidence.
 
 ## Stage 3 — Live reception and signal validation
 
 **Goal.** Stream received frames through the same formatter and driver when a safe simultaneous data connection is available. Validate a signal only against independent observations from that vehicle. Keep the Stage 2 replay as the classroom demo.
 
-**Hardware condition.** The project notes do not establish a safe simultaneous USB and carrier power arrangement. With the reported power continuity, assume ordinary USB is unsafe here. Proceed with simultaneous live viewing only if your lab has already verified a suitable single-supply, data-capable arrangement for this exact assembly, including ground, no backfeed and correct USB enumeration. Keep the Stage 2 passive hardware setting and controller mode. With the current parts, standalone capture followed by desk replay may be the highest safe stage. No extra parts are required for the first two stages.
+**Hardware condition.** The project notes do not establish a safe simultaneous USB and carrier power arrangement. With the reported power continuity, assume ordinary USB is unsafe here. Proceed with simultaneous live viewing only if your lab has already verified a suitable single-supply, data-capable arrangement for this exact assembly, including ground, no backfeed and correct USB enumeration. Keep the Stage 2 passive hardware setting and controller mode. With the current parts, standalone capture followed by desk replay may be the highest safe stage. If the physical lock cannot be verified with the available equipment, stop at desk practice.
 
 | Owner | Learn first, in order | Independent task and check |
 |---|---|---|
@@ -549,7 +496,7 @@ Work from the board toward the translator. Compare the **first boundary that dis
 | `candump` works but values are wrong | Verify the socket is bound to the expected index. Check bytes against the raw capture. Verify flags, exact length, decimal versus hexadecimal ID, signedness, big-endian order and scale. An unrelated car may use the same ID for another signal. |
 | Kernel warning, crash or VM freeze | Stop the demo. Photograph the first warning and call trace. Reboot or restore the snapshot. Inspect `sudo journalctl -k -b -1` if previous logs persist. Revert to the last good checkpoint, review array bounds, pointer types, double frees and close ordering. Restart from a clean guest before testing again. |
 | Module still in use | Stop the two readers, bring the link down, stop the exact `ldattach` session or old service, check `lsmod`, then unload. Never force removal. |
-| Saved data missing or shorter | Check selected key, expected size, write result and verified LED state. Avoid erase and reflash before export. Reopen the socket before pressing BOOT. Export twice. Compare files without changing the original. |
+| Saved data missing or shorter | Check build, mode, selector, selected slot length and save confirmation. Avoid erase and reflash before export. Reopen the socket before pressing BOOT. Export twice. Compare files without changing the original. |
 | No car frames | Keep receive-only protection in place. Check controller initialization, correct pin mapping and documented vehicle bitrate. The gateway may be quiet, use another protocol, or expose only diagnostic responses. A quiet port is not evidence of a failed kernel module. Return to replay. |
 
 ## Ten-minute discussion

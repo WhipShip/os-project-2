@@ -6,7 +6,13 @@ Copy outside the repository. Keep real capture files private. Omit names, regist
 |---|---|
 | Date and operator initials | |
 | Firmware revision and mode | |
-| Practice or vehicle data | |
+| Practice, isolated test or vehicle data | |
+| Chip marking, wiring and verified transmit-disable evidence during power-up, run and reset | |
+| Field policy and operator confirmation, or measured ranges, units, margin and settling time | |
+| Ambiguous input and debounce boundary results | |
+| X → Y → X selector sequence and readback comparisons | |
+| Timeout and failure before switch, old recording intact | |
+| Interrupted switch, restart selection and evidence method | |
 | Power and passive-mode checks | |
 | Interface and driver revision | |
 | Bus rate assumption | |

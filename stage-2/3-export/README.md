@@ -1,5 +1,5 @@
 # 3 · File export
 
-Finish the Stage 1 driver first. Then add `--save 128` to a copy of the translator. Keep the driver unchanged.
+The kernel path stays unchanged. Check physical replay, then implement `--save 128` in userspace.
 
 [Guide](guide.md) · [Offline ZIP](https://raw.githubusercontent.com/WhipShip/os-project-2/main/stage-2/3-export/member-3.zip) · [Interfaces](../shared/contract.md) · [Checklist](../shared/checklist.md)

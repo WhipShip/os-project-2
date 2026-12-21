@@ -13,9 +13,20 @@ static_assert(sizeof(Batch) == 1792, "Unexpected batch layout");
 // Member 1. True means every record is valid and the receiver is stopped.
 bool collect(Batch &out);
 
-// Member 2. Never overwrite an existing capture or format storage on error.
+// Member 2. No enabled field input by default. Act on release only.
+enum class Mode { idle, record, replay, manual };
+enum class Action { none, record, replay };
+Mode read_mode();
+Action on_release(Mode stable, unsigned long held_ms);
+
+// Persistent selector values. Do not serialize enum object layouts.
+enum class Slot : unsigned char { empty = 0, a = 1, b = 2 };
 enum class LoadResult { missing, valid, error };
-LoadResult load_once(const char *key, Batch &out);
-bool save_new(const char *key, const Batch &in);
+enum class SaveResult { saved, failed, uncertain };
+
+// load_active: missing means a fresh store or verified empty selector.
+LoadResult load_active(Batch &out, Slot &selected);
+SaveResult replace_verified(const Batch &candidate);
+LoadResult load_practice(Batch &out);
 bool replay_once(const Batch &in);
 }

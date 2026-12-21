@@ -4,7 +4,7 @@
 
 **Status:** Member 1's board is flashed and [verified over USB](1-firmware/verification.md). The full pipeline below has not yet been run on hardware.
 
-1. **Member 1** flashes the recording and passes the CP2102 to Ubuntu.
+1. **Member 1** passes the already flashed CP2102 to Ubuntu and closes all serial monitors. Replay starts automatically.
 2. **Member 3** [attaches the driver](3-driver/README.md) and brings up `can0`.
 3. **Member 2** runs `candump can0`.
 4. **Moataz** opens a second terminal at the repo root.

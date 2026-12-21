@@ -8,8 +8,8 @@ Work from the repo root on separate branches. Each person owns the listed files.
 
 | Owner | New files to write | Reuse |
 |---|---|---|
-| 1 | `stage-2/firmware/src/capture.cpp` | The shared declarations in `stage-2/shared/batch.hpp` |
-| 2 | `stage-2/firmware/platformio.ini`, `src/main.cpp` and `src/storage.cpp` inside that firmware folder | Copy `include/replay.hpp` and `src/replay.cpp` from `stage-1/1-firmware/cartap-mini/firmware/` unchanged. |
+| 1 | `stage-2/firmware/src/capture.cpp` and mode-input evidence | The shared declarations in `stage-2/shared/batch.hpp` |
+| 2 | `stage-2/firmware/platformio.ini`, `src/main.cpp`, `src/mode.cpp` and `src/storage.cpp` inside that firmware folder | Copy `include/replay.hpp` and `src/replay.cpp` from `stage-1/1-firmware/cartap-mini/firmware/` unchanged. |
 | 3 | `stage-2/translator/user/save.h`, `save.c`, `translate.c` and the translator Makefile | Start from `stage-1/4-translator/`. Keep its display behavior and tests. |
 | 4 | Private test notes based on `verification.md` | `practice.bin` and `practice.txt` in this folder |
 
@@ -34,16 +34,34 @@ Serial   $F,000001C4,8,0676000000000049,2E     (then LF)
 Socket   1C4 [8] 06 76 00 00 00 00 00 49
 ```
 
-## One action per BOOT press
+## One button, one action
 
-| Firmware build | Selected storage key | If missing | If valid |
-|---|---|---|---|
-| Practice, desk only | `practice` | Seed once from the supplied practice file, then wait. | Wait for BOOT, replay once, then wait. |
-| Capture, standalone | `capture` | Wait for BOOT, collect a complete batch and save once. | Do not start CAN. Wait for BOOT, replay once, then wait. |
+[Decision record](proposal.md) · [Required hardware checks](checklist.md) · [C++ declarations](batch.hpp)
 
-Use namespace `cartap` in non-volatile storage. Select the mode at build time. No automatic detection, fallback or erase. A failed read, invalid record or unexpected size must stop operation and preserve the saved bytes. A failed capture must never be labeled successful.
+The field image is built once and used unchanged in the car and at the desk. The saved data decides **what** can be replayed. It never decides **which action** BOOT requests.
 
-Replay starts at record zero. Allow 100 milliseconds between records. Expect about 12.8 seconds, 128 frames and 4352 serial bytes. After that, stay silent. Start both laptop readers **before** pressing BOOT. Every press requires a release first.
+| Build or policy | Action after a stable BOOT press and release |
+|---|---|
+| `practice`, default build | USB desk only. Seed `cartap/practice` once if missing, then replay it once per press. No CAN code or field-slot writes. |
+| `field`, unconfigured | Idle. Neither capture nor replay. |
+| `field`, verified GPIO32 divider or separate switch | Stable record selection → collect a new batch even if a recording exists. Stable replay selection → read and replay the selected slot once. |
+| `field`, explicit manual policy | After a safe, operator-confirmed setup, a short press under 1 second requests replay. Hold at least 3 seconds for record. Release between 1 and 3 seconds does nothing. |
+
+Select exactly one field policy deliberately. No automatic fallback between policies. Prefer the measured divider, then an independent mode switch, then manual control if reliable sensing is unavailable. The existing transceiver MODE switch is reserved for the safety lock. Manual gestures select an action and cannot detect power sources. Never use gestures to override a failed sensor or an unsafe connection.
+
+Wait for an initial release. Debounce for 50 ms and act only on release. Ignore input while busy. Re-arm after a fresh stable release. A changing, conflicting or unqualified selection cancels the press. Keep the controller off in idle and replay. Reject a capture request unless the independent hardware gate is confirmed. A compile-time gate is a record of the human check, never proof on its own.
+
+## Record and replace
+
+1. Read the current selection before starting. Missing recording permits capture. Storage errors block it. Collect exactly 128 valid frames in RAM within 30 seconds. Stop and uninstall the controller before any flash write.
+2. Use non-volatile storage namespace `cartap`. Keys `cap_a` and `cap_b` each hold one binary batch. Byte key `active` is 0 for a deliberately initialized empty store, 1 for A and 2 for B. For a genuinely fresh store, confirm all three keys are absent. Only after a valid first capture, initialize and verify 0 before the first slot write. Boot, idle and empty replay must not create field keys. Preserve any older single-key `capture` data for manual recovery. Do not silently migrate or erase it.
+3. Target A when empty, otherwise the opposite slot. Validate, write exactly 1792 bytes, reopen, read back all bytes, compare and revalidate all records. Only then change `active` and re-read it. Never update the current slot in place.
+4. On failure before switching, keep the prior selection. Once switching starts, an uncertain result means stop and reread on restart. Trust only a valid selector pointing to a validated batch. A confirmed 0 means empty even if an uncommitted candidate exists. Missing selector with populated slots, invalid selector, bad selected data or read error means idle and preserve both. Never guess which recording is newer.
+5. On success, the next record request repeats the same process with the other slot. This retains the current batch during replacement, not a permanent history. Export important data before further sessions.
+
+## Replay and export
+
+If empty, indicate no recording and send nothing. Otherwise validate the full selected batch, start at record zero and emit 128 lines once. Allow 100 milliseconds between records. Expect roughly 12.8 seconds, 4352 serial bytes, then silence. Start both readers before BOOT. Wait for the exporter to say READY. Each later replay starts from zero. The Linux path has no slot, gesture or mode fields.
 
 ## Practice evidence
 

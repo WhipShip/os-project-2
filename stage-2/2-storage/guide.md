@@ -1,6 +1,6 @@
 # Member 2 · Persistent storage and one-shot replay
 
-**Deliver** `stage-2/firmware/platformio.ini`, `src/main.cpp` and `src/storage.cpp`. Your Stage 1 parser stays unchanged. This time you work on the ESP32. You need the board at the desk, with USB power only. No car is needed.
+**Deliver** `stage-2/firmware/platformio.ini`, `src/main.cpp`, `src/mode.cpp` and `src/storage.cpp`. Your Stage 1 parser stays unchanged. This time you work on the ESP32. You need the board at the desk, with USB power only. No car is needed.
 
 ## 1 · Start with the practice build
 
@@ -23,19 +23,39 @@ build_flags = -DCARTAP_PRACTICE
 board_build.embed_files = practice.bin
 build_src_filter = +<*> -<capture.cpp>
 
-[env:capture]
-build_flags = -DCARTAP_CAPTURE
+[env:field]
+build_flags = -DCARTAP_FIELD
 ```
 
-Select exactly one mode with compile-time conditions. Reject both or neither. Keep all references to `collect` out of the practice build. Only the practice build can refer to `_binary_practice_bin_start` and `_binary_practice_bin_end`. Your partner can finish capture later.
+Check that exactly one build flag is defined. Practice never uses the controller. The field build handles **both** recording and replay at runtime. Leave it idle until one mode policy has been explicitly selected. Keep all references to `collect` out of the practice build. Only the practice build can refer to `_binary_practice_bin_start` and `_binary_practice_bin_end`. Your partner can finish capture later.
 
 From the repo root, run `pio run -d stage-2/firmware -e practice`. After confirming the correct port with `pio device list`, add `-t upload --upload-port COM7` with your actual port. Never flash during a car connection.
 
-## 2 · Understand what survives reset
+## 2 · Separate the button from the operation
 
-Random-access memory (RAM) is temporary. Non-volatile storage (NVS) stores named values in flash. Arduino's [Preferences library](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/preferences.html) can store one binary value, called a blob. A namespace groups keys. Use namespace `cartap` and separate keys `practice` and `capture`. One blob holds all 1792 bytes. Never save the struct's pointer or store the 34-byte serial lines.
+Write `read_mode` and `on_release` in `src/mode.cpp` using the declarations in [batch.hpp](../shared/batch.hpp). Keep `on_release` independent of Arduino so that you can test it in ordinary C++. Member 1 supplies the measured mode input and separate physical safety evidence.
 
-Keep your two batches in static storage. One is the input, the other holds readback. Large local arrays consume the task's limited stack.
+1. Read BOOT on general-purpose input/output pin 0 with `INPUT_PULLUP`. Low means pressed. Ignore a button held through reset until it has been released. Require 50 milliseconds of stable input for both edges.
+2. On a fresh press remember the qualified mode and `millis()`. Monitor the selection until release. A change, unknown value or conflict cancels this entire press even if the value stabilizes again.
+3. On release, compute unsigned elapsed milliseconds by subtraction. In verified record or replay mode use that mode. In manual mode use the table below. Never trigger a short action at the start of a long press.
+4. Validate the mode again before acting. A recording also needs Member 1’s physical lock sign-off. Ignore presses during a batch, then wait for release before arming again. Do not start the controller at boot.
+
+| Stable mode | Press length after debounce | Action |
+|---|---|---|
+| Idle or cancelled | Any | None |
+| Replay | Any | Read the selected batch or indicate empty |
+| Record | Any | Start a fresh attempt if the gate passes |
+| Manual | Under 1000 ms | Replay |
+| Manual | 1000–2999 ms | None |
+| Manual | 3000 ms or more | Record if the gate passes |
+
+Use an explicit manual build policy only after deciding that automated sensing is unavailable. Never infer the presence of a laptop from an unconnected pin. If using the verified divider, accept only the measured stable bands. A verified independent switch must leave unqualified states idle.
+
+Agree on visible indicators with Member 1. For example use GPIO26 blinking slowly for replay-ready, steady for record-ready, a distinct alternating pattern for manual, GPIO27 steady after verified save and rapid blinking on error. Both off means idle. Check the actual light polarity. Keep serial output reserved for complete frames.
+
+## 3 · Keep two recordings safely
+
+Random-access memory (RAM) loses its contents at reset. Non-volatile storage (NVS) keeps named byte sequences in flash. Arduino [Preferences](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/preferences.html) provides typed reads and writes. Follow the [shared selector contract](../shared/contract.md). Store 1792 bytes per slot and one unsigned byte for the selector. Use static buffers to avoid large stack allocations.
 
 ```cpp
 #include <Arduino.h>
@@ -43,39 +63,38 @@ Keep your two batches in static storage. One is the input, the other holds readb
 #include "../../shared/batch.hpp"
 #include "replay.hpp"
 
-static cartap::Batch batch{}, verify{};
-static_assert(cartap::BATCH_BYTES == 128 * 14);
+static cartap::Batch candidate{}, readback{};
 ```
 
-## 3 · Implement three operations
+**Practice.** Use only key `practice` in namespace `cartap`. Confirm it is genuinely absent before seeding from the embedded 1792 bytes. Verify the write and reload on the next boot without writing again. Use `load_practice`, never `load_active`, for USB practice. Keep replacement experiments in a separate disposable namespace such as `ct_test`, never in the field namespace.
 
-**Read.** Open the namespace and check `begin`. Return `LoadResult::error` on open failure. Distinguish a missing key from a wrong length. Never treat a failed read as permission to overwrite. Prefer a read-write namespace for first creation. An absent read-only namespace can itself fail to open.
+**Field startup.** Check storage read-only. Do not create keys on boot. Read `active` with `getUChar("active", 255)`. A returned 255 is not proof of absence. Distinguish an absent key from an access error. When necessary use [NVS return codes](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/storage/nvs_flash.html) so only `ESP_ERR_NVS_NOT_FOUND` counts as missing. Check namespace open, key types and lengths. Never auto-format storage. Preserve older `capture` data for manual recovery. A verified 0 means empty. For 1 or 2, read only the corresponding `cap_a` or `cap_b`. Require the full count and validate every record with `encode_record` before using it.
+
+**Each new record request.** Confirm storage is healthy, then call `collect(candidate)`. Failure leaves storage alone. Only after 128 valid frames and a stopped controller may you enter replacement. On the first successful collection only, verify the empty selector initialization described in the contract. The following is an outline for your own implementation.
 
 ```cpp
-cartap::LoadResult cartap::load_once(const char *key, Batch &out) {
-    // Open Preferences. Check isKey, then getBytesLength.
-    // Require getBytes to return BATCH_BYTES. Close on every path.
-    // Validate every 14-byte record with encode_record.
-    return LoadResult::error;  // safe default until implemented
+cartap::SaveResult cartap::replace_verified(const Batch &in) {
+    // Re-read active and validate the candidate. Select the inactive key.
+    // Write its bytes. Close, reopen, verify size, read, compare, validate.
+    // Only then write the selector. Check it again after reopening.
+    // If the selector write was attempted but cannot be confirmed, return uncertain.
+    return SaveResult::failed;  // replace as you implement each path
 }
 ```
 
-**Save once.** Require a confirmed missing key, a valid full batch and an open writable namespace. Refuse any existing key, including one with an unexpected length. Check `putBytes(key, in.bytes, BATCH_BYTES)` returns the full byte count. Close, reopen and load into `verify`. Require `memcmp(in.bytes, verify.bytes, BATCH_BYTES) == 0` before signaling success. No automatic erase, no per-frame writes and no write on every power-up.
-
-**Replay once.** Validate the entire batch before emitting the first byte. Use a local `char line[35]`. For each record call `encode_record(in.bytes + 14*i, line)`. Write exactly 34 bytes with `Serial.write`. Check the result. Wait 100 milliseconds between lines. Finish the batch and return to waiting. A partial serial write is an error. Do not retry in the middle of a batch. Keep logs off the data port.
-
-## 4 · Make the button behavior unambiguous
-
-The BOOT button uses general-purpose input/output (GPIO) pin 0. Configure `INPUT_PULLUP`. A press reads low. Wait for a stable release after startup, then accept a press only after it remains stable for about 50 milliseconds. Re-arm only after release. Holding BOOT during reset can enter the bootloader.
-
-| State at startup | Action |
+| Step | Required result |
 |---|---|
-| Practice key missing | Verify embedded size is 1792. Copy into the batch, validate, save once, read back, then wait. |
-| Capture key missing | Arm and wait. BOOT calls Member 1's `collect` once. Save only on true. Signal successful save and stay idle until reset. |
-| Selected key valid | Keep CAN off. One BOOT press sends exactly one batch. A second press starts again at record zero. |
-| Invalid data or storage failure | Indicate error, preserve storage and do nothing else. |
+| `putBytes(target, in.bytes, BATCH_BYTES)` | Exactly 1792 written. Leave current slot untouched. |
+| `getBytesLength` then `getBytes` into readback | Both return 1792 after reopen. |
+| `memcmp` and per-record validation | Byte equality and all 128 valid. |
+| `putUChar("active", next)` | Exactly one byte written. Only now may the selection change. |
+| Reopen and read selector | The new value must match. Indicate success only then. |
 
-Use the existing indicators on GPIO26 and GPIO27. Agree on armed, verified-save, replay-ready and failure indications with Member 1. For example, use 26 steady for armed, 27 steady for saved, 26 slowly blinking for ready and both blinking rapidly for failure. Confirm polarity at the desk. Do not use printed diagnostics on the frame stream.
+Release every storage handle on all paths. If space is insufficient, stop and preserve the old recording. Do not erase it to make room. A selector write can take effect even when the following read fails. On uncertain status, block more writes, restart and verify the stored selection. Do not try to roll back blindly. If the selected data is invalid, preserve both and stay idle.
+
+## 4 · Replay one batch
+
+Reload the selected batch, especially after a failed capture. Never replay the scratch buffer left by a partial attempt. Validate all records before sending any. At 921600 baud, call `encode_record` into a 35-byte buffer and `Serial.write` exactly 34 bytes per record. Check the return value. Wait 100 ms between records. On a short write, stop and signal failure. Each new press starts at offset zero. Empty storage sends nothing.
 
 ## 5 · Prove persistence independently
 
@@ -92,17 +111,15 @@ cmp /tmp/cartap-practice.raw stage-2/shared/practice.txt
 
 Expect 128 lines, 4352 bytes and a silent comparison. If opening the port resets the board, keep the same reader open until startup ends and capture the next whole batch. Treat extra lines as a defect until identified. Verify holding the button never starts a second batch. Close the raw reader before Member 3 attaches.
 
-## 6 · Integrate and protect the fallback
+## 6 · Integrate
 
-Build `pio run -d stage-2/firmware -e capture` only after Member 1 supplies `collect`. Confirm the no-traffic timeout with USB only. Hand back the board to Member 1 after the [joint checks](../shared/checklist.md).
-
-For re-embedding an exported recording, use a private copy of the desk replay project. Stage 1 rejects files other than 49 records in `main.cpp` and `checks/format.cpp`. In the private copy support 49 or 128 complete records, reject other sizes, and iterate to the actual end. Never publish vehicle data or overwrite a known-good clip.
+Build `pio run -d stage-2/firmware -e field` when Member 1 supplies `collect`. Use the same field image across both power sources, never both supplies at once. [Run the replacement and idle cases](../4-verification/guide.md) before vehicle use. The original Stage 1 image accepts 49 records only. Keep it unchanged. Replay a field recording through the field build itself.
 
 ## Done when
 
-- [ ] Practice works before Member 1 finishes. USB removal preserves all records.
-- [ ] A single press yields exactly one matching batch. No writes on ordinary replay.
-- [ ] A bad length or failed read preserves the original key. A failed capture saves nothing.
-- [ ] The team can repeat a saved batch through the unchanged Stage 1 parser.
+- [ ] Practice survives reset and sends exactly one batch per press.
+- [ ] Test 999, 1000, 2999 and 3000 ms manually selected events, a cancelled press, a held button through reset and a second press during replay.
+- [ ] Successful replacements alternate A → B → A. A partial batch, timeout or failed candidate check never advances the selector.
+- [ ] A selector readback failure reports uncertainty. Invalid startup data cannot trigger a write or CAN operation.
 
-**Discussion** — “I keep capture and playback separate. The recording survives reset because we save one validated blob, read it back and compare every byte before declaring success.”
+**Discussion** — “The button requests an action. The selector identifies the last committed recording. We never replace the selected bytes while preparing the next recording.”

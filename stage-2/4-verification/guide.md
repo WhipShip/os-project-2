@@ -76,7 +76,37 @@ For the strongest persistence proof, have Member 2 disable practice seeding in a
 | Full size, different bytes | Run `cmp -l "$out/a.bin" stage-2/shared/practice.bin` and inspect the first mismatch. Check byte order, flags and padding. |
 | Reset starts continuous output | Check that Stage 1 looping firmware was replaced with the one-shot build. |
 
-## 5 · If Member 1 returns with real data
+## 5 · Check replacement and idle behavior
+
+Member 2 owns the firmware. You own the evidence. Use a desk-only harness with the same storage functions, an isolated `ct_test` namespace and the controller disabled. Never corrupt real keys or disturb power on the vehicle. Use function returns or a controlled desk restart between operations. No virtual bus or laptop serial playback is needed.
+
+Use the supplied recording as X. To make Y, move the first complete record to the end. These are different valid batches, so a stale replay cannot accidentally pass.
+
+```bash
+{ tail -c +15 "$s2/practice.bin"; head -c 14 "$s2/practice.bin"; } > "$work/y.bin"
+wc -c "$work/y.bin"
+wc -c "$s2/practice.bin"
+head -c 14 "$work/y.bin" | od -An -tx1
+```
+
+Expect 1792 bytes for each file. Y starts with ID 1C4 instead of 247. Load X and Y as byte arrays in the private desk test. With X selected in A, independently reset to this starting state before each failure case. Compare the full 1792 bytes after restarting. Do not rely on a success light alone.
+
+| Case | Expected after restart |
+|---|---|
+| First save X, replace with Y, then X again | Selector 1 → 2 → 1. Each selected batch matches its input. |
+| Fewer than 128 frames at the deadline or failed collection | No storage write. X remains selected. |
+| Short write to B, corrupted candidate or failed comparison | No selector change. Replay X. |
+| Stop after verified B but before selector write | Replay X. Do not pick B merely because it looks valid. |
+| Selector operation interrupted or confirmation fails | No success claim. Preserve A and B. Reload and validate. A selects X, B selects Y, unreadable state stays idle. |
+| Missing selector with occupied slots, invalid selector or corrupt selected record | No replay, erase or capture. |
+| Stable selector 0 after interrupted first save | Empty. No replay until a successful save. |
+| Ambiguous sense input, changed selection while pressed, held BOOT at startup or unverified physical gate | No capture or new storage write. Invalid mode also suppresses replay. |
+| Manual policy, already debounced | 999 ms replays, 1000 and 2999 ms do nothing, 3000 ms requests record subject to the gate. No operation before release. |
+| Two replay presses separated by completion | Two separate 128-line batches. A press during playback must not queue a third. |
+
+Record a timeout on the actual disconnected board only with the physical lock confirmed. Mark any checks that used injected return values as desk logic checks. They do not prove a physical power interruption or passive reception.
+
+## 6 · If Member 1 returns with real data
 
 Follow the [vehicle checklist](../shared/checklist.md). Keep the saved board untouched until two successful exports are backed up. Use new names and raw display. Compare the two files to each other, never to practice data. An unfamiliar ID or no RPM reading does not invalidate a recording. A successful export proves recovery of the stored sequence, not lossless reception of all bus activity.
 
@@ -85,6 +115,7 @@ Follow the [vehicle checklist](../shared/checklist.md). Keep the saved board unt
 - [ ] Independent reconstruction matches both practice files.
 - [ ] The powered-down board recovers the saved batch. Both clients receive the same opening frames.
 - [ ] Two exports match byte for byte, including after restart.
+- [ ] Two different batches, failed replacement, selector uncertainty and ambiguous input are covered in the notes.
 - [ ] The notes distinguish desk practice, vehicle capture and verified signal interpretation.
 
 **Discussion** — “We checked more than the number of frames. We compared every byte before and after a power cycle, using two independent readers of the same kernel interface.”

@@ -1,6 +1,6 @@
 # Member 3 · Export a socket recording
 
-**First finish the Stage 1 driver.** Once `candump` and Moataz's translator work together, leave the module alone. Your Stage 2 addition is a small userspace save mode. The independent packing check can run without the board.
+**First verify the Stage 1 driver on hardware.** The board’s USB output has passed. [Check the two socket readers](../../stage-1/3-driver/verification.md#hardware-sign-off) before the team demo. No kernel changes are required. Your Stage 2 addition is a small userspace save mode. The independent packing check can run without the board.
 
 ## 1 · Keep existing commands working
 
@@ -77,7 +77,7 @@ check final close → report saved record count and byte count
 
 ## 5 · Test with the board
 
-Keep the car disconnected. Have Member 2 load practice mode. Attach your Stage 1 driver and bring up the interface using your working procedure. Leave `ldattach` running. Close all direct serial readers first. Run the [round trip](../4-verification/guide.md) twice with Moataz.
+Keep the car disconnected. Have Member 2 load practice mode. Attach your Stage 1 driver and bring up the interface using your working procedure. Leave `ldattach` running. Close all direct serial readers first. For field playback use the verified replay input or a short manual press only after READY. Record selection, storage faults and empty recordings produce no replay data. Let the reader time out and investigate the board state. Never join two batches or issue a CAN request. Run the [round trip](../4-verification/guide.md) twice with Moataz.
 
 If the first frame is missing, check the reader was bound before BOOT. Cancel, wait until playback stops and start a fresh file. A 1792-byte file can still have wrong data. The reference comparison is required.
 

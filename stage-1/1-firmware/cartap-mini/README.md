@@ -1,1 +1,5 @@
-Stage 1 Member 1 - hardware verified on the physical ESP32 (ESP32-D0WD-V3, 4 MB). PlatformIO esp32dev build passed, the board was flashed, and USB serial output at 921600 baud matched expected.txt byte for byte over two consecutive cycles and again after a power cycle. Physical timing is inconclusive and the full team pipeline is not yet verified. Details: ../verification.md. USB only; keep the car disconnected.
+# Stage 1 · Replay firmware
+
+Member 1 verified the ESP32-D0WD-V3 (4 MB) at 921600 baud. Two full cycles and another after USB power loss matched `expected.txt`. Physical timing remains inconclusive. The full team test is pending.
+
+**USB only.** Replay starts automatically. [Build and flash notes](../verification.md) · [Team demo](../../README.md)

@@ -1,5 +1,7 @@
 # Member 1 · ESP32 recording replay
 
+**Board check complete.** [Member 1’s verified procedure](verification.md) used the Ubuntu VM and `esptool --no-stub`. The Windows upload below is an alternative. If the correct image is already running, skip flashing and check the serial output. Physical timing was inconclusive. The [team hardware check](../3-driver/verification.md#hardware-sign-off) is still pending.
+
 **Your result** — The ESP32 repeatedly reads 49 stored frames and sends one exact text line per frame over Universal Serial Bus (USB). Your independent proof is a byte-for-byte comparison with [expected.txt](../shared/expected.txt). You need no kernel module or translator.
 
 > **Desk only.** Leave the On-Board Diagnostics II (OBD-II) plug disconnected. Use USB power alone. Do not start the Controller Area Network (CAN) controller, add a resistor, connect a vehicle supply or call any bus transmit function. All outgoing bytes in this exercise go to the laptop.

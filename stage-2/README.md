@@ -1,14 +1,14 @@
-# Stage 2 · Record and replay
+# Stage 2 · Record again, replay on demand
 
-Save 128 frames on the ESP32. Recover them through the Stage 1 driver after a power cycle.
+**Design ready for implementation.** Keep the 128-frame format and Stage 1 Linux path. One field image handles recording and replay. Practice stays USB-only.
 
-| Member | Start now |
+| Member | Next task |
 |---|---|
-| [1 · Capture](1-capture/) | Pack one received frame. |
-| [2 · Storage](2-storage/) | Save and replay the practice clip once per BOOT press. |
-| [3 · Export](3-export/) | Finish Stage 1, then add `--save`. |
-| [4 · Moataz](4-verification/) | Verify two exports against the reference file. |
+| [1 · Capture](1-capture/) | Verify the physical transmit lock and mode input. Collect 128 frames. |
+| [2 · Storage](2-storage/) | Interpret BOOT and replace a recording using two slots. |
+| [3 · Export](3-export/) | Verify Stage 1 on hardware, then implement `--save 128`. |
+| [4 · Moataz](4-verification/) | Check repeat replay, interrupted saves and idle behavior. |
 
-**Desk first.** Pass the [checklist](shared/checklist.md) before any vehicle connection. Keep USB disconnected in the car.
+[Contract](shared/contract.md) · [Decisions](shared/proposal.md) · [Vehicle safety gates](shared/checklist.md) · [Practice data](shared/practice.bin)
 
-[Shared interfaces](shared/contract.md) · [Proposed final behavior (needs team approval)](shared/proposal.md) · [Practice recording](shared/practice.bin) · [Stage 1 demo](../stage-1/)
+**Vehicle tests pending. Never connect USB and the vehicle together.**

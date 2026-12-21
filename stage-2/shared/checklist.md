@@ -3,26 +3,27 @@
 ## First prove the desk path
 
 - [ ] Save the working Stage 1 build. Car disconnected, USB power only.
-- [ ] Stage 1 works with both `candump` and the translator on the actual ESP32.
+- [ ] Member 1 verified Stage 1 USB replay. Separately confirm Stage 1 works with both `candump` and the translator on the actual ESP32.
 - [ ] Practice mode survives a power cycle. It waits silently for BOOT.
 - [ ] Run the [two-export check](../4-verification/guide.md). Both 1792-byte files match `practice.bin` exactly.
 - [ ] Test the failure indication. A timeout or bad stored length never produces the success signal.
+- [ ] In a disposable test namespace prove repeat replacement, timeout, interrupted selector and ambiguous-input behavior using [Moataz’s cases](../4-verification/guide.md). Keep the real slots untouched.
 
 ## Before any vehicle connection
 
-**Any uncertainty means stay at the desk.** Member 1 owns the board. Moataz can review evidence remotely or accompany Member 1. Members 2 and 3 need no car.
+**Stay at the desk if any safety gate is unresolved.** The USB checks did not verify the transceiver. Member 1 owns the vehicle session. Record evidence in [verification.md](verification.md).
 
 - [ ] Use an authorized, parked vehicle. Confirm carrier pinout, ground, supply and bus compatibility with the lab supervisor. Remove the extra desk 120 ohm resistor across diagnostic pins 6 and 14. Do not change vehicle wiring or termination.
-- [ ] Verify the chip marking is SN65HVD230. Confirm its `R_S` pin stays high, including startup and reset. The team's earlier observation was MODE position 2 toward the chip. Check the actual board. [Texas Instruments](https://www.ti.com/product/SN65HVD230/part-details/SN65HVD230D) describes the high setting as driver disabled and receiver active for this part.
-- [ ] Flash and check the exact capture image at the desk. Verify `TWAI_MODE_LISTEN_ONLY` on every controller start, no transmit calls, no diagnostic requests and no active fallback. [Espressif](https://docs.espressif.com/projects/esp-idf/en/v4.4.8/esp32/api-reference/peripherals/twai.html) documents why no-acknowledgment mode still transmits.
-- [ ] Confirm the capture key is empty and the device is armed. Protect any existing recording. Remove USB completely **before** connecting the vehicle. Team measurements indicate the two 5 V supplies are connected. Battery operation of the laptop does not remove USB power.
+- [ ] Read the actual chip marking and trace the controller, driver input, control pin and bus connections. For the SN65HVD230 confirm `R_S` is held high independently of firmware during power-up, running and reset, including EN held low. MODE position 2 was an earlier observation only. [Texas Instruments](https://www.ti.com/product/SN65HVD230/part-details/SN65HVD230D) documents standby with the driver disabled and receiver active for this specific part.
+- [ ] With the lab supervisor, check the isolated desk bus stays recessive across a suitable bench load through startup and reset. A near-zero differential reading alone cannot prove the driver is disabled. Do not send test traffic. Remove the desk load before vehicle use. If the lock cannot be verified, stop at desk replay. No improvised wiring changes.
+- [ ] Use one field image. Verify `TWAI_MODE_LISTEN_ONLY` on every controller start. No transmit calls, diagnostic requests, self-test transmission or transmit fallback. [Espressif](https://docs.espressif.com/projects/esp-idf/en/v4.4.8/esp32/api-reference/peripherals/twai.html) distinguishes this from no-acknowledgment mode.
+- [ ] Confirm one [mode policy](contract.md). Automated input needs documented stable readings with margin or a separately verified switch. If neither is available, deliberately configure manual gestures and rehearse the timing first. Unknown selection stays idle. A button gesture cannot verify wiring or power.
+- [ ] Export and back up important existing recordings before another session. Disconnect USB completely before vehicle power. The team measured continuity between supply rails. A battery-powered laptop still supplies USB power.
 
 ## Record and recover
 
-1. Use vehicle power alone. Wait for startup, press and release BOOT once. Wait for verified save or a clear failure. No saving during disconnection.
-2. If silent, leave hardware protection enabled. Stop after the timeout. Never send a query or switch to an active driver.
-3. Disconnect from the car completely. Return to the desk, then connect USB. Do not flash, erase or reset storage before exporting.
-4. Export twice to new private files. Compare them and retain a backup. Keep the board contents until both copies are safe.
-5. Replay through the same physical ESP32, Linux driver and translator. Unknown frames stay raw. No vehicle-specific signal claims without independent evidence.
-
-The [team build guide](../../docs/build-guide.md) includes the original hardware notes and troubleshooting.
+1. With vehicle power alone, confirm record-ready or the deliberate manual policy. Wait for startup and an initial release. Press and release BOOT once, holding at least 3 seconds in manual mode. Wait for verified save or failure. Never disconnect during a write.
+2. Expect 128 records or a 30-second collection timeout. A quiet port can be normal. Never switch the transceiver to active operation to investigate silence. A subsequent record request **replaces** the selected batch only after verification. Avoid another request if you need the previous data.
+3. Disconnect from the car completely before connecting USB. Do not erase or flash. On uncertain commit, restart and wait for a validated selector. Preserve both slots if the device reports a storage fault.
+4. Confirm replay selection. Start readers and wait for READY before pressing BOOT. In manual mode use a short press under 1 second. Export twice to new private files and compare. A replay does not change the selector.
+5. Keep unknown IDs raw. Do not attribute practice signal rules to a different vehicle. Only claim the stages backed by saved evidence.
