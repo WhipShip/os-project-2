@@ -1,17 +1,17 @@
 # Stage 2 · Interfaces
 
-This is a build plan. The team writes the implementations. Keep Stage 1 intact so its 49-frame demo remains available.
+[Member 2’s firmware](../firmware/) is in the repository. Capture, export and hardware verification are pending. Keep Stage 1 available for the 49-frame demo.
 
 ## Folders and ownership
 
 Work from the repo root on separate branches. Each person owns the listed files. Commit source only. Keep real recordings and vehicle notes outside the public repository.
 
-| Owner | New files to write | Reuse |
+| Owner | Files | Reuse |
 |---|---|---|
 | 1 | `stage-2/firmware/src/capture.cpp` and mode-input evidence | The shared declarations in `stage-2/shared/batch.hpp` |
-| 2 | `stage-2/firmware/platformio.ini`, `src/main.cpp`, `src/mode.cpp` and `src/storage.cpp` inside that firmware folder | Copy `include/replay.hpp` and `src/replay.cpp` from `stage-1/1-firmware/cartap-mini/firmware/` unchanged. |
-| 3 | `stage-2/translator/user/save.h`, `save.c`, `translate.c` and the translator Makefile | Start from `stage-1/4-translator/`. Keep its display behavior and tests. |
-| 4 | Private test notes based on `verification.md` | `practice.bin` and `practice.txt` in this folder |
+| 2 | `stage-2/firmware/platformio.ini`, `src/main.cpp`, `src/mode.cpp` and `src/storage.cpp` | Both projects build the [shared encoder](../../lib/replay/src/) through `lib_dir`. |
+| 3 | `stage-2/translator/user/save.h`, `save.c`, `translate.c` and the translator Makefile | Reference the [Stage 1 display and checks](../../stage-1/translator/) directly as described in the [export guide](../3-export/guide.md). |
+| 4 | Private test notes based on `verification.md` | [practice.bin](../firmware/practice.bin) and [practice.txt](practice.txt) |
 
 Members 1 and 2 include `"../../shared/batch.hpp"` from their new `firmware/src/*.cpp`. Use the namespace `cartap` in the header. Keep `collect` out of the practice build so testing does not depend on Member 1. The Stage 1 parser and kernel driver require no protocol changes.
 
@@ -65,6 +65,6 @@ If empty, indicate no recording and send nothing. Otherwise validate the full se
 
 ## Practice evidence
 
-`practice.bin` contains two copies of the [Stage 1 clip](https://github.com/WhipShip/os-project-2/blob/main/stage-1/shared/README.md), then its first 30 records. `practice.txt` contains the corresponding serial bytes. They come from the same [public Prius log](https://github.com/Tombasium/OBD2-Prius3-Python/blob/master/candump-2019-10-04_125707%20-%20Copy.log). Timing is deliberately slowed. The first frame is `247`, the last is `1C4`. Only practice data has these known values. Never require a real vehicle to produce those IDs.
+`practice.bin` contains two copies of the [Stage 1 clip](https://github.com/WhipShip/os-project-2/blob/main/stage-1/checks/README.md), then its first 30 records. `practice.txt` contains the corresponding serial bytes. They come from the same [public Prius log](https://github.com/Tombasium/OBD2-Prius3-Python/blob/master/candump-2019-10-04_125707%20-%20Copy.log). Timing is deliberately slowed. The first frame is `247`, the last is `1C4`. Only practice data has these known values. Never require a real vehicle to produce those IDs.
 
 After a successful desk round trip the team can demonstrate persistent storage and USB export. Only claim a vehicle capture after an actual authorized session. Two matching exports establish repeatability. They cannot establish that the original bus had no dropped frames.

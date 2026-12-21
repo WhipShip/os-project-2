@@ -2,7 +2,7 @@
 
 [Original proposal at c3a7802](https://github.com/WhipShip/os-project-2/blob/c3a7802cf321d8915bdcaa95913b08287e91ce96/stage-2/shared/proposal.md) · [Current contract](contract.md) · [Verification record](verification.md)
 
-This is the revised project plan. Firmware implementation, hardware gating and end-to-end verification remain open. The [Stage 1 evidence](../../stage-1/1-firmware/verification.md) covers USB replay only.
+This is the revised project plan. Member 2’s firmware is present. Capture, export, hardware gating and end-to-end verification remain open. The [Stage 1 evidence](../../stage-1/firmware/verification.md) covers USB replay only.
 
 | Proposal | Decision | Owner and evidence |
 |---|---|---|

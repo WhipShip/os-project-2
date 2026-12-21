@@ -4,7 +4,7 @@
 
 **Build a small receive-only SocketCAN driver.** SocketCAN is Linux’s networking interface for CAN. Keep the reference project's two essential kernel jobs. Accept incoming serial bytes through a terminal line discipline and publish complete frames through a Linux network interface. Give two people the kernel work. Prove the whole path with a real recording before scheduling any car time.
 
-> **First demonstration** — Embed the supplied [clip.bin](../stage-1/shared/clip.bin) in the ESP32 firmware and flash that firmware. Watch `candump` and your own C program independently receive the same frames. Stop the C program, show that `candump` keeps running, then detach the driver and show the interface disappear. This is already a complete operating systems project.
+> **First demonstration** — Embed the supplied [clip.bin](../stage-1/firmware/clip.bin) in the ESP32 firmware and flash that firmware. Watch `candump` and your own C program independently receive the same frames. Stop the C program, show that `candump` keeps running, then detach the driver and show the interface disappear. This is already a complete operating systems project.
 
 | Cairo date | Working target | Keep this fallback |
 |---|---|---|
@@ -124,7 +124,7 @@ There is **no timestamp inside these 16 bytes**. For a Linux receive time, use t
 
 Concatenate **14-byte records**, no header, separators, timestamps or footer. Reject empty files, incomplete records, invalid tags, out-of-range IDs, invalid lengths and nonzero padding. Use shifts and byte indexing, never dump a compiler's C structure to disk. Stage 1 repeats the clip with a 100 millisecond delay between records. Stage 2 sends one batch per replay request. The speed is deliberately slowed for reading. Preserve the original log separately if timing matters later.
 
-**Included data.** [clip.bin](../stage-1/shared/clip.bin) contains 49 recorded frames, 686 bytes. [expected.txt](../stage-1/shared/expected.txt) contains the corresponding 49 serial lines, 1,666 bytes including LF. It is a comparison file only. The source is [Tombasium's Prius data collection](https://github.com/Tombasium/OBD2-Prius3-Python), [recorded log](https://github.com/Tombasium/OBD2-Prius3-Python/blob/master/candump-2019-10-04_125707%20-%20Copy.log), one-based lines 40000–40549. Keep line 40000 as a short frame and then only IDs `1C4` and `0B4` in order. There are 24 of each. Payloads are unchanged. These are external Prius observations, not measurements of your vehicle. The Corolla rules below are example interpretations.
+**Included data.** [clip.bin](../stage-1/firmware/clip.bin) contains 49 recorded frames, 686 bytes. [expected.txt](../stage-1/checks/expected.txt) contains the corresponding 49 serial lines, 1,666 bytes including LF. It is a comparison file only. The source is [Tombasium's Prius data collection](https://github.com/Tombasium/OBD2-Prius3-Python), [recorded log](https://github.com/Tombasium/OBD2-Prius3-Python/blob/master/candump-2019-10-04_125707%20-%20Copy.log), one-based lines 40000–40549. Keep line 40000 as a short frame and then only IDs `1C4` and `0B4` in order. There are 24 of each. Payloads are unchanged. These are external Prius observations, not measurements of your vehicle. The Corolla rules below are example interpretations.
 
 | Follow record 2 through the project | Expected value |
 |---|---|
@@ -135,20 +135,20 @@ Concatenate **14-byte records**, no header, separators, timestamps or footer. Re
 
 ## Stage 1 — Working replay through the physical ESP32
 
-**Current status.** [Member 1 verified two serial cycles and power-cycle recovery](../stage-1/1-firmware/verification.md). Physical timing was inconclusive. For the submitted code use the [team demo](../stage-1/) and [driver run instructions](../stage-1/3-driver/README.md). The teaching steps below assume a fresh build directory.
+**Current status.** [Member 1 verified two serial cycles and power-cycle recovery](../stage-1/firmware/verification.md). Physical timing was inconclusive. For the submitted code use the [team demo](../stage-1/) and [driver run instructions](../stage-1/module/README.md). Start each terminal at the repository root and run `cd stage-1` for the steps below. For a quick offline check, run `make test` there.
 
 **Goal.** Deliver the minimum viable product (MVP). One flashed board sends recorded data through your own `cartap.ko` to two independent readers, including a terminal translator. Leave the On-Board Diagnostics II (OBD-II) connector completely disconnected.
 
 ### Divide the work immediately
 
-Use a new `cartap-mini/` directory. The following file boundaries let everyone start before anyone plugs in the board. Code fragments are intentionally incomplete. Write the missing logic, check return values and explain each boundary to the adjacent owner.
+Use the integrated `stage-1/` tree. Learn from the examples on a separate branch. The following file boundaries let everyone start before anyone plugs in the board. Code fragments are intentionally incomplete. Write the missing logic, check return values and explain each boundary to the adjacent owner.
 
 | Owner | Learn first, in order | Own these files and test alone |
 |---|---|---|
 | Member 1 | Bytes → big-endian numbers → flash memory that survives reset → serial output | `firmware/platformio.ini`, `firmware/clip.bin`, `firmware/src/main.cpp`. Compare the first three serial lines with the reference text. |
 | Member 2 | Byte offsets → partial input across calls → a state machine, meaning saved state plus a rule for each new byte | `module/wire.h` and `module/wire.c`. Compile the pure parser in ordinary C using literal inputs. No board needed. |
 | Member 3 | A loadable module adds kernel code. A callback is a function Linux calls. A network device is registered before it can deliver packets. | `module/driver.c`, `module/Makefile` and VM setup. Test load/unload, then attach with a temporary receive callback that discards bytes. |
-| Member 4 | A file descriptor identifies an open socket. A read returns a byte count. Signedness and byte order determine a number before scaling. | `user/show.h`, `user/show.c` and `user/translate.c`. Call the decoder on a local `struct can_frame` literal, then add the socket loop. Own the two-reader demonstration. |
+| Member 4 | A file descriptor identifies an open socket. A read returns a byte count. Signedness and byte order determine a number before scaling. | `translator/user/show.h`, `translator/user/show.c` and `translator/user/translate.c`. Call the decoder on a local `struct can_frame` literal, then add the socket loop. Own the two-reader demonstration. |
 
 **One meeting before coding.** Members 2 and 3 agree on these declarations in `wire.h`. Use `<linux/can.h>` in both builds, `<linux/types.h>` in the kernel, `<stdbool.h>` in ordinary C. For memory helpers use `<linux/string.h>` or `<string.h>` under `#ifdef __KERNEL__`. Separate compilation lets the same parsing function run in a tiny standalone check.
 
@@ -166,10 +166,13 @@ Start with a zeroed state per port. Return true only on the LF of a valid frame.
 
 ### Member 1 · Build replay first
 
-1. On the Windows host, use the existing PlatformIO installation or its editor terminal. Create `firmware/src`. Place [clip.bin](../stage-1/shared/clip.bin) next to `platformio.ini`. Keep Windows in control of USB while flashing. At the desk, use USB power alone. The reference bench used MODE position 1 and a 120 ohm resistor across pins 6 and 14 with no 12 volt supply. This replay never uses CAN, so it needs neither a bus nor a resistor.
-2. Set these [PlatformIO board](https://docs.platformio.org/en/latest/boards/espressif32.html) and [binary embedding](https://docs.platformio.org/en/latest/platforms/espressif32.html#embedding-binary-data) options. The last line is new.
+1. On the Windows host, use the existing PlatformIO installation or its editor terminal. Create `firmware/src`. Place [clip.bin](../stage-1/firmware/clip.bin) next to `platformio.ini`. Keep Windows in control of USB while flashing. At the desk, use USB power alone. The reference bench used MODE position 1 and a 120 ohm resistor across pins 6 and 14 with no 12 volt supply. This replay never uses CAN, so it needs neither a bus nor a resistor.
+2. Set these [PlatformIO board](https://docs.platformio.org/en/latest/boards/espressif32.html) and [binary embedding](https://docs.platformio.org/en/latest/platforms/espressif32.html#embedding-binary-data) options. Both stages use the [shared encoder](../lib/replay/src/). Keep the whole repository together.
 
 ```ini
+[platformio]
+lib_dir = ../../lib
+
 [env:esp32dev]
 platform = espressif32
 board = esp32dev
@@ -196,7 +199,7 @@ void loop() {
 ```
 
 4. Write one formatter that accepts type, ID, length and eight bytes. Use a 35-byte array. Fill the fixed positions from the table, using `"0123456789ABCDEF"` for both halves of each byte. Calculate the XOR after offsets 1–29 are complete. Put LF at 33 and zero at 34 for local debugging. `Serial.write((const uint8_t *)line, 34)` must return 34. Avoid `println`, which adds a different ending. No progress text on this port.
-5. From the Windows project root, identify the correct communications port with `pio device list`. In this example replace `COM7` with the listed CP2102. If the VM owns the board, release it in VirtualBox first.
+5. From `stage-1/` on Windows, identify the correct communications port with `pio device list`. In this example replace `COM7` with the listed CP2102. If the VM owns the board, release it in VirtualBox first.
 
 ```powershell
 pio run -d firmware
@@ -214,11 +217,11 @@ sudo timeout 12 cat /dev/ttyUSB0 > bench.raw
 LC_ALL=C awk '/^\$F,/ {print length($0), $0}' bench.raw | head
 ```
 
-The timeout ending the capture is intentional. Expect 33 before each LF. Find the first complete `247` marker, then compare a cycle with `expected.txt` copied into the current VM directory. Use a binary-safe transfer so Windows does not change line endings.
+The timeout ending the capture is intentional. Expect 33 before each LF. Find the first complete `247` marker, then compare a cycle with `checks/expected.txt` in `stage-1/`. Use a binary-safe transfer so Windows does not change line endings.
 
 ```bash
 LC_ALL=C awk '/^\$F,00000247,/ {start=1} start {print; if (++n==49) exit}' bench.raw > cycle.txt
-cmp cycle.txt expected.txt
+cmp cycle.txt checks/expected.txt
 ```
 
 No output from `cmp` and exit status 0 means an exact match. If the capture started late, repeat it. Close all raw readers before using `ldattach`.
@@ -252,7 +255,7 @@ python3 -c 'from functools import reduce; from operator import xor; print("%02X"
 
 ### Member 3 · Build a small driver in the VM
 
-**Checkpoint A — prove that a module loads.** Take a VM snapshot first. Keep the source in the guest's home directory. A Windows shared folder may lack the filesystem behavior the kernel build needs. In Ubuntu run the following from the new project root.
+**Checkpoint A — prove that a module loads.** Take a VM snapshot first. Keep the source in the guest's home directory. A Windows shared folder may lack the filesystem behavior the kernel build needs. In Ubuntu run the following from `stage-1/`.
 
 ```bash
 uname -r
@@ -267,7 +270,7 @@ systemctl list-units 'cartap@*' --all
 
 Expect `7.0.0-44-generic` on the planned VM. If the old project autostarts, stop its specific service, for example `sudo systemctl stop cartap@ttyUSB0.service`. Check again on replug. Detach any old manual session and unload its module before reusing the name or discipline. Use a clean VM snapshot if the old setup keeps returning. Number 29 is `N_DEVELOPMENT`, reserved for manual development. Never replace another owner's registration. See [Linux 7.0 discipline numbers](https://github.com/torvalds/linux/blob/v7.0/include/uapi/linux/tty.h).
 
-Use [Linux's external module build](https://docs.kernel.org/kbuild/modules.html). In `module/Makefile` put these two lines. During independent development omit `wire.o` until Member 2 hands it over. Do not name a source file `cartap.c` in this combined-object layout.
+Use [Linux's external module build](https://docs.kernel.org/kbuild/modules.html). In `module/Makefile` put these two lines. The parser check and kernel build share `module/wire.c` and `module/wire.h`. Keep both objects in the submitted Makefile. Do not name a source file `cartap.c` in this combined-object layout.
 
 ```makefile
 obj-m := cartap.o
@@ -350,7 +353,7 @@ struct sockaddr_can addr = { .can_family = AF_CAN };
 ```
 
 3. Check `bind(fd, (struct sockaddr *)&addr, sizeof addr)`. For `read(fd, &f, sizeof f)` use a signed `ssize_t`. Retry `EINTR`, an interrupted call. Report other errors with `perror` and exit cleanly. Ignore a short read, an invalid length, `CAN_ERR_FLAG` or `CAN_RTR_FLAG` (remote transmission request). Never use bytes left over from a previous read. Close the descriptor on exit. A blocking read waits for the next frame.
-4. Build from the VM project root. Use `./translate can0` for raw mode and `./translate can0 --toyota-example` for a clearly labeled interpretation.
+4. Build in `stage-1/` with `make -C translator test`. Inside `stage-1/translator/` you can also compile directly as shown below. Use `./translate can0` for raw mode and `./translate can0 --toyota-example` for a clearly labeled interpretation.
 
 ```bash
 cc -std=c11 -Wall -Wextra -O2 user/show.c user/translate.c -o translate
@@ -360,7 +363,7 @@ Do not apply a generic diagnostic RPM formula to `0x1C4`. A diagnostic parameter
 
 ### Integrate · the exact run order
 
-Use guest terminals in the same project root. Keep raw serial readers closed. The [reference attachment procedure](https://github.com/WhipShip/os-project/blob/main/run-with-esp32.md) uses `ldattach -d`. Keep it in the foreground in its own terminal so Ctrl+C stops just your session. See [ldattach manual](https://man7.org/linux/man-pages/man8/ldattach.8.html).
+Start each guest terminal in `stage-1/`. Run `make test` once before attaching. Keep raw serial readers closed. The [reference attachment procedure](https://github.com/WhipShip/os-project/blob/main/run-with-esp32.md) uses `ldattach -d`. Keep it in the foreground in its own terminal so Ctrl+C stops just your session. See [ldattach manual](https://man7.org/linux/man-pages/man8/ldattach.8.html).
 
 **Terminal A — build, load and attach**
 
@@ -388,7 +391,7 @@ Use the newly created name everywhere if it is `can1`. Expect `LISTEN-ONLY` and 
 **Terminal C — interpret the same packets**
 
 ```bash
-./translate can0 --toyota-example
+./translator/translate can0 --toyota-example
 ```
 
 Compare the contiguous sequence beginning at `247` in both readers. Expected content, with presentation spacing left to you, is shown below.
@@ -428,7 +431,7 @@ Compare the contiguous sequence beginning at `247` in both readers. Expected con
 ### Build order
 
 1. Complete the two-reader Stage 1 hardware test first. Use USB only on the desk. Never connect the laptop and vehicle supplies together.
-2. Build practice mode. Power-cycle and export twice through the unchanged kernel module. Both files must match [practice.bin](../stage-2/shared/practice.bin). Each batch has 1792 binary bytes and 4352 serial bytes.
+2. Build practice mode. Power-cycle and export twice through the unchanged kernel module. Both files must match [practice.bin](../stage-2/firmware/practice.bin). Each batch has 1792 binary bytes and 4352 serial bytes.
 3. Test replacement in an isolated namespace. Verify that storage failures preserve the previous data. After an uncertain selector write, verify the persisted selection on restart before claiming success.
 4. Build one field image for both capture and replay. Follow the contract for verified mode sensing or deliberate manual gestures. Idle is the default. Never treat an existing recording as the mode switch.
 5. Pass the physical and software safety gates before any parked, authorized vehicle session. Record on vehicle power alone. Return to USB power only after completely disconnecting the car. Export privately without reflashing.

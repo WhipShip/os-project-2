@@ -1,0 +1,7 @@
+/firmware/.pio/
+/check-format
+/check-parser
+/checks/actual.txt
+/checks/*.raw
+/bench.raw
+/cycle.txt

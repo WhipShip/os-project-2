@@ -7,13 +7,13 @@
 Use Ubuntu from the repository root. `head -c` counts bytes and `head -n` counts lines. The first 30 records occupy 420 bytes. Two complete 49-record clips plus those 30 records make 128. These commands compare local files only.
 
 ```bash
-s1=stage-1/shared
-s2=stage-2/shared
+s1=stage-1
+s2=stage-2
 work=$(mktemp -d)
-{ cat "$s1/clip.bin" "$s1/clip.bin"; head -c 420 "$s1/clip.bin"; } > "$work/ref.bin"
-{ cat "$s1/expected.txt" "$s1/expected.txt"; head -n 30 "$s1/expected.txt"; } > "$work/ref.txt"
-cmp "$work/ref.bin" "$s2/practice.bin" && echo 'Binary reference OK'
-cmp "$work/ref.txt" "$s2/practice.txt" && echo 'Serial reference OK'
+{ cat "$s1/firmware/clip.bin" "$s1/firmware/clip.bin"; head -c 420 "$s1/firmware/clip.bin"; } > "$work/ref.bin"
+{ cat "$s1/checks/expected.txt" "$s1/checks/expected.txt"; head -n 30 "$s1/checks/expected.txt"; } > "$work/ref.txt"
+cmp "$work/ref.bin" "$s2/firmware/practice.bin" && echo 'Binary reference OK'
+cmp "$work/ref.txt" "$s2/shared/practice.txt" && echo 'Serial reference OK'
 wc -c "$work/ref.bin"
 wc -lc "$work/ref.txt"
 cut -d, -f2 "$work/ref.txt" | sort | uniq -c
@@ -32,18 +32,18 @@ Check the marker positions with `grep -n '00000247' "$work/ref.txt"`. Expect lin
 
 ## 2 · Verify the display independently
 
-From the repo root run `make -C stage-1/4-translator test`. Expect 11 decoder cases and four command-line checks. The example profile should still show 1292.19 revolutions per minute and 30.08 kilometres per hour for the first pair. These are sample Corolla calculations on a Prius recording. Use raw mode for an unknown car.
+From the repo root run `make -C stage-1/translator test`. Expect 11 decoder cases and four command-line checks. The example profile should still show 1292.19 revolutions per minute and 30.08 kilometres per hour for the first pair. These are sample Corolla calculations on a Prius recording. Use raw mode for an unknown car.
 
 Copy the [evidence template](../shared/verification.md) outside the repository. Record which firmware was flashed, whether the clip was practice or real and what the team actually observed. Never publish real vehicle data.
 
 ## 3 · Prove one complete desk export
 
-Use USB only. The vehicle connector stays unplugged. Member 2 must have already saved the practice batch, removed power and restarted the board. Member 3 attaches the Stage 1 driver, brings up the network interface and builds the new translator with `make -C stage-2/translator test`. Keep the serial port free of monitors.
+Use USB only. The vehicle connector stays unplugged. Member 2 must have already saved the practice batch, removed power and restarted the board. Member 3 [attaches the Stage 1 driver](../../stage-1/module/README.md), brings up the network interface and builds the new translator with `make -C stage-2/translator test`. Keep the serial port free of monitors.
 
 **Terminal A**, from the repo root, starts the reader. The command should wait quietly. Substitute the actual interface in both terminals.
 
 ```bash
-./stage-1/4-translator/translate can0 --toyota-example
+./stage-1/translator/translate can0 --toyota-example
 ```
 
 **Terminal B**, also from the repo root, starts the exporter. Use the same shell for both saves so the directory variable stays available.
@@ -55,7 +55,7 @@ echo "$out"
 ./stage-2/translator/translate can0 --save 128 "$out/a.bin"
 ```
 
-Wait for READY. Press and release BOOT **once**. The translator should show 128 frames and then wait. The exporter should finish. Verify `wc -c "$out/a.bin"` is 1792 and `cmp "$out/a.bin" stage-2/shared/practice.bin` exits successfully. Silence from `cmp` means equality only when its exit status is zero.
+Wait for READY. Press and release BOOT **once**. The translator should show 128 frames and then wait. The exporter should finish. Verify `wc -c "$out/a.bin"` is 1792 and `cmp "$out/a.bin" stage-2/firmware/practice.bin` exits successfully. Silence from `cmp` means equality only when its exit status is zero.
 
 ## 4 · Repeat after power loss
 
@@ -64,7 +64,7 @@ Stop the reader and let Member 3 bring the interface down and detach before disc
 ```bash
 ./stage-2/translator/translate can0 --save 128 "$out/b.bin"
 cmp "$out/a.bin" "$out/b.bin" && echo 'Exports identical'
-cmp "$out/b.bin" stage-2/shared/practice.bin && echo 'Practice passed'
+cmp "$out/b.bin" stage-2/firmware/practice.bin && echo 'Practice passed'
 ```
 
 For the strongest persistence proof, have Member 2 disable practice seeding in a desk-only check or confirm the existing-key path by a separate indicator. Otherwise a boot could reconstruct the same bytes from firmware. Do not do this with unexported car data.
@@ -73,19 +73,19 @@ For the strongest persistence proof, have Member 2 disable practice seeding in a
 |---|---|
 | No data at all | Check selected build, BOOT release, attachment and interface name. |
 | Export short or timed out | Wait for silence. Start a new file and press once after READY. |
-| Full size, different bytes | Run `cmp -l "$out/a.bin" stage-2/shared/practice.bin` and inspect the first mismatch. Check byte order, flags and padding. |
+| Full size, different bytes | Run `cmp -l "$out/a.bin" stage-2/firmware/practice.bin` and inspect the first mismatch. Check byte order, flags and padding. |
 | Reset starts continuous output | Check that Stage 1 looping firmware was replaced with the one-shot build. |
 
 ## 5 · Check replacement and idle behavior
 
 Member 2 owns the firmware. You own the evidence. Use a desk-only harness with the same storage functions, an isolated `ct_test` namespace and the controller disabled. Never corrupt real keys or disturb power on the vehicle. Use function returns or a controlled desk restart between operations. No virtual bus or laptop serial playback is needed.
 
-Use the supplied recording as X. To make Y, move the first complete record to the end. These are different valid batches, so a stale replay cannot accidentally pass.
+In the same terminal as section 1, use the supplied recording as X. To make Y, move the first complete record to the end. These are different valid batches, so a stale replay cannot accidentally pass.
 
 ```bash
-{ tail -c +15 "$s2/practice.bin"; head -c 14 "$s2/practice.bin"; } > "$work/y.bin"
+{ tail -c +15 "$s2/firmware/practice.bin"; head -c 14 "$s2/firmware/practice.bin"; } > "$work/y.bin"
 wc -c "$work/y.bin"
-wc -c "$s2/practice.bin"
+wc -c "$s2/firmware/practice.bin"
 head -c 14 "$work/y.bin" | od -An -tx1
 ```
 

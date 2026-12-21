@@ -1,10 +1,12 @@
 # Member 3 · Export a socket recording
 
-**First verify the Stage 1 driver on hardware.** The board’s USB output has passed. [Check the two socket readers](../../stage-1/3-driver/verification.md#hardware-sign-off) before the team demo. No kernel changes are required. Your Stage 2 addition is a small userspace save mode. The independent packing check can run without the board.
+**First verify the Stage 1 driver on hardware.** The board’s USB output has passed. [Check the two socket readers](../../stage-1/module/verification.md#hardware-sign-off) before the team demo. No kernel changes are required. Your Stage 2 addition is a small userspace save mode. The independent packing check can run without the board.
 
 ## 1 · Keep existing commands working
 
-From the repository root copy `stage-1/4-translator/user/`, `checks/` and `Makefile` into `stage-2/translator/`. Work on that copy. Add `user/save.c` and `user/save.h` to the translator build. Add `user/save.c` both to the dependency list and to the compiler command. Do not add the file to the kernel build.
+Work in `stage-2/translator/`. Create a Stage 2 version of `user/translate.c` based on the [Stage 1 reader](../../stage-1/translator/user/translate.c). Add `user/save.c` and `user/save.h` for export. Keep the original reader working independently.
+
+Reuse Moataz’s display and tests in place. In your new Makefile define `S1 := ../../stage-1/translator`. Include `-I$(S1)/user` and link `$(S1)/user/show.c` with your reader and `user/save.c`. Build `check-decoder` from `$(S1)/checks/decoder.c` and that same display source. Have `make test` build both programs and run `bash $(S1)/checks/test.sh` from the new translator folder. No kernel changes.
 
 | Command from the new translator folder | Behavior |
 |---|---|

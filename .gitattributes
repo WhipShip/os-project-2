@@ -8,3 +8,6 @@ expected.txt text eol=lf
 Makefile text eol=lf
 *.hpp text eol=lf
 stage-2/shared/practice.txt text eol=lf
+*.cpp text eol=lf
+*.ini text eol=lf
+decoder-expected.txt text eol=lf

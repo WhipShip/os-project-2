@@ -1,5 +1,7 @@
 # Member 1 · Passive CAN capture
 
+The current [field entry point](../firmware/src/main.cpp) provides a weak `collect` that always fails. Supply one normal definition in `capture.cpp` to replace it at link time. Leave the physical transmit lock and field policy checks in place.
+
 **Deliver** `stage-2/firmware/src/capture.cpp`. Your part starts with a received Controller Area Network (CAN) message and ends with 128 validated records in memory. You also document the physical transmit lock and mode input. Member 2 owns the button, flash and serial replay. Read the [shared contract](../shared/contract.md) first.
 
 > Start at the desk with the vehicle connector unplugged. Only you need the vehicle for the later recording session. Complete the [safety checklist](../shared/checklist.md) first.

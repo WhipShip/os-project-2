@@ -1,15 +1,16 @@
 # Member 2 · Persistent storage and one-shot replay
 
-**Deliver** `stage-2/firmware/platformio.ini`, `src/main.cpp`, `src/mode.cpp` and `src/storage.cpp`. Your Stage 1 parser stays unchanged. This time you work on the ESP32. You need the board at the desk, with USB power only. No car is needed.
+**Status** · [Member 2’s firmware](../firmware/) is on main. Test practice on USB first. The field image defaults to idle and the weak `collect` stub returns false until Member 1 supplies capture. A successful field compile alone cannot prove capture works.
 
 ## 1 · Start with the practice build
 
-Use the [shared contract](../shared/contract.md) and `stage-2/shared/batch.hpp`. From `stage-1/1-firmware/cartap-mini/firmware/` take the existing `include/replay.hpp` and `src/replay.cpp`. Put them in the same relative locations in the new firmware directory. They already implement `encode_record`. Do not copy the old continuously looping `main.cpp`.
+Read the [shared contract](../shared/contract.md) and [declarations](../shared/batch.hpp). Both stages compile the same [replay encoder](../../lib/replay/src/). Work from the complete clone. Keep the two `main.cpp` files separate because they have different button behavior.
 
-Use the existing PlatformIO settings for `esp32dev`, Arduino, `espressif32` and monitor speed 921600. Create two environments, defaulting to practice. Only the practice environment embeds data. Copy `stage-2/shared/practice.bin` into the new firmware folder for that build. Use these settings as a starting point.
+The [PlatformIO configuration](../firmware/platformio.ini) defaults to practice. Only practice embeds the tracked [practice.bin](../firmware/practice.bin) beside the configuration. No copy step is needed. Both environments find the encoder through `lib_dir`.
 
 ```ini
 [platformio]
+lib_dir = ../../lib
 default_envs = practice
 
 [env]
