@@ -34,6 +34,8 @@ KNOWN = {
     "field": "bbfeed7a9f6e58bad39dfba724f16402d26c52dd961efac9134e6a88eda4d428",
 }
 FRAME = re.compile(rb"\$[FE],[0-9A-F]{8},[0-8],[0-9A-F]{16},[0-9A-F]{2}\n")
+# The ESP32 prints this (44 bytes with line endings), then restarts itself.
+BROWNOUT = re.compile(rb"[\r\n]*(?:[A-Z] BOD: )?Brownout detector was triggered[\r\n]*")
 
 
 class Stop(Exception):
@@ -196,11 +198,14 @@ def describe(cap):
     raw = bytes(cap.raw)
     found = [(m.start(), m.group()) for m in FRAME.finditer(raw)]
     at = raw.find(WANT)
+    drops = [cap.time_at(m.start()) for m in BROWNOUT.finditer(raw)]
+    other = BROWNOUT.sub(b"", FRAME.sub(b"", raw)).replace(bytes(1), b"")
     lines = [f"frames: {len(found)} (expected {len(WANT) // 34})" if found else "frames: 0",
              f"complete correct batches: {raw.count(WANT)}",
              f"null bytes: {raw.count(0)}",
-             f"brownout messages: {raw.count(b'Brownout detector')}",
-             f"other unexpected bytes: {len(FRAME.sub(b'', raw).replace(bytes(1), b''))}"]
+             f"brownout messages: {len(drops)}"
+             + (f" (first at {drops[0]:.1f} s)" if drops else ""),
+             f"other unexpected bytes: {len(other)}"]
     if at > 0:
         lines.append(f"unexpected bytes before the batch: {at}")
     gaps = [cap.time_at(b[0]) - cap.time_at(a[0])
@@ -238,8 +243,11 @@ def record_batch(port, name, press_again=False):
     return cap, path
 
 
-def finish(test, verdict, lines, path=None):
+def finish(test, verdict, lines, path=None, cap=None):
     OUT.mkdir(exist_ok=True)
+    code = 0 if verdict == "PASS" else 1
+    if cap and BROWNOUT.search(cap.raw):
+        verdict += " (BROWNOUT SEEN: the board's supply dipped, check the USB cable and port)"
     commit = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"],
                             text=True, capture_output=True).stdout.strip()
     text = [f"TEST {test}: {verdict}"] + [f"  {line}" for line in lines]
@@ -249,7 +257,7 @@ def finish(test, verdict, lines, path=None):
     with (OUT / "report.txt").open("a") as f:
         f.write(f"[{datetime.now():%Y-%m-%d %H:%M:%S}, commit {commit}]\n" + "\n".join(text) + "\n\n")
     print(f"Saved to {OUT / 'report.txt'}")
-    return 0 if verdict == "PASS" else 1
+    return code
 
 
 # ---- The four tests --------------------------------------------------------
@@ -260,7 +268,7 @@ def test1(args):
     cap, path = record_batch(port, "test1")
     light = ask("Which light was blinking before the press? Type its label, e.g. D26 or D27:")
     return finish(1, "PASS" if one_batch(cap) else "FAIL",
-                  describe(cap) + [f"blinking light: {light or 'not recorded'}"], path)
+                  describe(cap) + [f"blinking light: {light or 'not recorded'}"], path, cap)
 
 
 def test2(args):
@@ -296,7 +304,7 @@ def test2(args):
     print("Checking that the storage area did not change...")
     unchanged = same_in_flash(port, NVS_ADDR, before)
     lines = describe(cap) + [f"storage unchanged since before the power cut: {'yes' if unchanged else 'NO'}"]
-    return finish(2, "PASS" if one_batch(cap) and unchanged else "FAIL", lines, path)
+    return finish(2, "PASS" if one_batch(cap) and unchanged else "FAIL", lines, path, cap)
 
 
 def test3(args):
@@ -306,7 +314,7 @@ def test3(args):
     cap, path = record_batch(port, "test3", press_again=True)
     pressed = ask("Did you press BOOT the second time right after the prompt? (y/n)").startswith("y")
     verdict = "FAIL" if not one_batch(cap) else "PASS" if pressed else "NOT TESTED, run it again"
-    return finish(3, verdict, describe(cap) + [f"second press confirmed: {'yes' if pressed else 'no'}"], path)
+    return finish(3, verdict, describe(cap) + [f"second press confirmed: {'yes' if pressed else 'no'}"], path, cap)
 
 
 def test4(args):
@@ -330,7 +338,7 @@ def test4(args):
     silent = b"$" not in cap.raw
     verdict = "FAIL" if not silent or not dark else "PASS" if done else "NOT TESTED, run it again"
     return finish(4, verdict, describe(cap) + [f"all presses done: {'yes' if done else 'no'}",
-                                               f"both lights off: {'yes' if dark else 'no'}"], path)
+                                               f"both lights off: {'yes' if dark else 'no'}"], path, cap)
 
 
 def main():

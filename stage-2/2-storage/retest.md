@@ -21,4 +21,6 @@ cd ~/os-project-2 && git fetch origin && git switch Member_2_board_retest && git
 
 Each test flashes the right firmware if needed, tells you when to press BOOT, and ends with `PASS` or `FAIL`. `STOPPED` means the test could not run. Fix what it says and run the same line again.
 
+`BROWNOUT SEEN` next to a result means the board's supply voltage dipped during that test. The result still counts, but try another USB cable or port and run it again.
+
 **Send back** `~/cartap-retest/report.txt`. If a test fails, also send the `.raw` and `.times` files it names.
