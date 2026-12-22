@@ -3,6 +3,12 @@
 #include "../../shared/batch.hpp"
 #include "pack_record.hpp"
 
+// The #ifdef below only asks whether the flag exists, so "=0" would unlock
+// capture by mistake. Accept nothing except 1.
+#if defined(CARTAP_TX_LOCK_VERIFIED) && ((CARTAP_TX_LOCK_VERIFIED) != 1)
+#error "CARTAP_TX_LOCK_VERIFIED must be 1 or remain undefined"
+#endif
+
 namespace cartap {
 
 // False until Member 1 has physically verified the transmitter lock
