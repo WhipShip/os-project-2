@@ -1,0 +1,8 @@
+STD 247 [5] 0C 17 32 00 00
+STD 1C4 [8] 06 76 00 00 00 00 00 49 | Toyota example: 1292.19 RPM
+STD 0B4 [8] 00 00 00 00 A9 0B C0 30 | Toyota example: 30.08 km/h
+STD 1C4 [8] 06 76 00 00 00 00 00 49
+EXT 000001C4 [8] 06 76 00 00 00 00 00 49
+STD 1C4 [1] 06
+STD 1C4 [0]
+STD 1C4 [8] FF FF 00 00 00 00 00 49 | Toyota example: implausible RPM (raw -1)
