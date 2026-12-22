@@ -60,5 +60,19 @@ int main(void)
     close(sockets[1]);
 
     puts("PASS: 128-frame export (1792 bytes)");
+
+    // A remote request in the middle fails the attempt and removes the file,
+    // even when 128 valid frames arrive around it.
+    if (socketpair(AF_UNIX, SOCK_DGRAM, 0, sockets) != 0)
+        return 1;
+    for (int i = 0; i < 129; i++) {
+        frame.can_id = i == 60 ? 0x247 | CAN_RTR_FLAG : 0x247;
+        if (send(sockets[0], &frame, sizeof frame, 0) != sizeof frame)
+            return 1;
+    }
+    if (save_frames(sockets[1], path) == 0 || stat(path, &info) == 0)
+        return 1;
+
+    puts("PASS: rejected frame fails the export and leaves no file");
     return 0;
 }

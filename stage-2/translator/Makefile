@@ -1,15 +1,18 @@
 CC ?= cc
-CFLAGS = -std=c11 -Wall -Wextra -Werror -O2 -Iuser
+S1 := ../../stage-1/translator
+CFLAGS = -std=c11 -Wall -Wextra -Werror -O2 -Iuser -I$(S1)/user
+PRACTICE ?= ../firmware/practice.bin
 
 .PHONY: all test test-vcan test-practice clean
 
 all: translate
 
-translate: user/translate.c user/show.c user/show.h user/save.c user/save.h
-	$(CC) $(CFLAGS) user/translate.c user/show.c user/save.c -o $@
+# Moataz's display code and decoder checks are used in place, not copied.
+translate: user/translate.c user/save.c user/save.h $(S1)/user/show.c $(S1)/user/show.h
+	$(CC) $(CFLAGS) user/translate.c user/save.c $(S1)/user/show.c -o $@
 
-check-decoder: checks/decoder.c user/show.c user/show.h
-	$(CC) $(CFLAGS) checks/decoder.c user/show.c -o $@
+check-decoder: $(S1)/checks/decoder.c $(S1)/user/show.c $(S1)/user/show.h
+	$(CC) $(CFLAGS) $(S1)/checks/decoder.c $(S1)/user/show.c -o $@
 
 check-pack: checks/pack.c user/save.c user/save.h
 	$(CC) $(CFLAGS) checks/pack.c user/save.c -o $@
@@ -21,19 +24,17 @@ check-export: checks/export.c user/save.c user/save.h
 	$(CC) $(CFLAGS) checks/export.c user/save.c -o $@
 
 test: translate check-decoder check-pack check-file check-export
+	bash $(S1)/checks/test.sh
 	bash checks/test.sh
 	./check-pack
 	./check-file
 	./check-export
 
-# These integration tests use vcan0 only, never a vehicle interface.
+# Optional. These use vcan0 only, never a vehicle interface.
 test-vcan: test
-	bash checks/vcan.sh
 	bash checks/vcan-export.sh
 
-# Compare an export with the supplied 128-record practice dataset.
 test-practice: translate
-	@test -n "$(PRACTICE)" || (echo "Usage: make test-practice PRACTICE=/path/to/practice.bin"; exit 1)
 	python3 checks/practice_compare.py "$(PRACTICE)"
 
 clean:

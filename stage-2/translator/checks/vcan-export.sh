@@ -1,4 +1,9 @@
 set -euo pipefail
+# Only inject test messages into the kernel's virtual CAN driver.
+if ! ip -o link show type vcan | grep -qE '^[0-9]+: vcan0: <[^>]*UP'; then
+    echo "Start virtual vcan0 first (see README.md)." >&2
+    exit 1
+fi
 
 tmp=$(mktemp -d)
 output="$tmp/export.bin"

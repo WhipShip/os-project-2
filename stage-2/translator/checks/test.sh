@@ -1,8 +1,6 @@
 set -euo pipefail
 
-./check-decoder | diff -u checks/expected.txt -
-echo "PASS: 11 decoder cases"
-
+# The decoder and original command-line checks run from Stage 1 (see Makefile).
 reject() {
     local output code=0 pattern=$1
     shift
@@ -13,12 +11,8 @@ reject() {
     }
 }
 
-reject Usage
-reject if_nametoindex ct_missing0
-reject Usage ct_missing0 --wrong
-reject Usage vcan0 --toyota-example extra
 reject Usage ct_missing0 --save 128
 reject Usage ct_missing0 --save 0 file.bin
 reject Usage ct_missing0 --save 129 file.bin
 
-echo "PASS: 7 command-line checks"
+echo "PASS: 3 --save command-line checks"

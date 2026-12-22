@@ -35,12 +35,32 @@ int main(void)
         memcmp(out, expected_extended, 14) != 0)
         return 1;
 
+    // A full 29-bit ID uses all four ID bytes.
+    struct can_frame wide = {
+        .can_id = CAN_EFF_FLAG | 0x18DAF110,
+        .len = 0
+    };
+
+    const uint8_t expected_wide[14] = {
+        0x45, 0x18, 0xDA, 0xF1, 0x10, 0x00,
+        0, 0, 0, 0, 0, 0, 0, 0
+    };
+
+    if (!pack_frame(&wide, out) ||
+        memcmp(out, expected_wide, 14) != 0)
+        return 1;
+
     struct can_frame maximum = {
         .can_id = 0x7FF,
         .len = 0
     };
 
-    if (!pack_frame(&maximum, out) || out[4] != 0xFF)
+    if (!pack_frame(&maximum, out) || out[3] != 0x07 || out[4] != 0xFF)
+        return 1;
+
+    // One more than the largest standard ID.
+    maximum.can_id = 0x800;
+    if (pack_frame(&maximum, out))
         return 1;
 
     struct can_frame invalid = {.can_id = 0x247, .len = 9};

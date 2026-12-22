@@ -1,77 +1,36 @@
-# Stage 2 — CAN Translator and Exporter
+# Stage 2 · Translator with file export
 
-This folder contains the userspace SocketCAN translator and fixed-record exporter. The translator itself only reads frames; it does not modify the kernel driver or transmit CAN frames. The virtual-CAN integration scripts inject test frames into `vcan0` only.
+Reads `can0` and can save one 128-frame replay to a file. It never writes to the serial port or a CAN interface. The display code and its checks come from [Stage 1](../../stage-1/translator/), so use the whole clone.
 
-## Build and basic tests
+| Command from this folder | Result |
+|---|---|
+| `make test` | Build, then run the offline checks. No board needed. |
+| `./translate can0` | Raw frames |
+| `./translate can0 --toyota-example` | Example RPM and speed |
+| `./translate can0 --save 128 FILE` | Save one replay to a new file and exit |
 
-Run from this folder:
+## Save one replay
 
-```bash
-make
-make test
-```
+**USB power only. Car disconnected.**
 
-`make test` checks decoding, command-line validation, frame packing, file protection, and a 128-frame export using a local test socket.
+1. [Attach the Stage 1 driver](../../stage-1/module/README.md) and bring up `can0`. Use the actual interface name if it differs.
+2. Run `umask 077`, then start the save with a new file name outside the repository.
+3. Wait for `READY`, then press and release BOOT once. After about 13 seconds expect `Saved 128 frames (1792 bytes)`.
 
-## Virtual CAN integration tests
+It waits 30 seconds for the first frame and 3 seconds between frames. A timeout, a rejected frame or a lost interface ends with status 1 and removes the unfinished file. Wait for the board to go quiet, then start a new file. Existing files are never overwritten. Ctrl+C can leave an empty file behind.
 
-These tests are for the Linux virtual CAN interface `vcan0` only. They inject test frames into that virtual interface; they are not hardware or vehicle tests.
+To check two exports, follow [Moataz's round trip](../4-verification/guide.md). [Record format](../shared/contract.md#three-representations) · [Export guide](../3-export/guide.md)
 
-If `vcan0` is not already available, create it with:
+## Optional virtual CAN checks
+
+These need `can-utils` and send test frames into `vcan0` only.
 
 ```bash
 sudo modprobe vcan
 sudo ip link add dev vcan0 type vcan
 sudo ip link set vcan0 up
-```
-
-Then run:
-
-```bash
 make test-vcan
+make test-practice
 ```
 
-If the interface already exists, do not run the `ip link add` command again.
-
-## Practice dataset comparison
-
-With the team's `practice.bin` file available, run:
-
-```bash
-make test-practice PRACTICE=/path/to/practice.bin
-```
-
-The script replays the 128 records through `vcan0` and checks that the exporter produces an identical file.
-
-## Running the translator
-
-```bash
-./translate vcan0
-./translate vcan0 --toyota-example
-./translate vcan0 --save 128 /tmp/export.bin
-```
-
-The save mode creates a new file and refuses to overwrite an existing one. Each record is 14 bytes, so a successful 128-frame export is 1,792 bytes.
-
-## Export record format
-
-| Byte(s) | Meaning |
-|---|---|
-| 0 | `F` for standard ID, `E` for extended ID |
-| 1–4 | CAN ID, big-endian |
-| 5 | Payload length (0–8) |
-| 6–13 | Payload, zero-padded to 8 bytes |
-
-Remote frames, error frames, invalid identifiers, and frames longer than 8 bytes are rejected by the exporter.
-
-## Hardware handoff notes
-
-The current implementation expects a Linux SocketCAN interface name as its first argument. The next developer should first verify the firmware and adapter in an isolated desk/lab setup using the team's USB-only practice firmware. Keep the test disconnected from any vehicle network. Confirm the adapter exposes a receive-only SocketCAN interface, note its actual Linux interface name, and pass that name in place of `vcan0`. Do not change the exporter format or send frames from this program.
-
-If the hardware uses a different interface setup, document that setup separately and make only the necessary interface/configuration changes after the isolated lab setup is verified. The current code does not configure a physical CAN adapter or firmware.
-
-## Cleanup
-
-```bash
-make clean
-```
+`make test-practice` replays [practice.bin](../firmware/practice.bin) through `vcan0` and requires an identical export.
