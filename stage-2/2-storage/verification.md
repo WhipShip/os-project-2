@@ -44,6 +44,8 @@ The script checked the serial data and the flash. The tester confirmed the press
 
 These checks run the same firmware sources with a simulated button, clock and flash. They test the logic, not the hardware. The test files are kept outside the repository.
 
+The field build keeps two recordings, A and B. A stored selector says which one to replay.
+
 | Area | What passed |
 |---|---|
 | Button | With the manual policy, a 999 ms press replays, 1000 and 2999 ms do nothing, and 3000 ms records. Contact bounce counts as one press. A press is ignored if the mode changes during it or if BOOT was held through a reset. |
