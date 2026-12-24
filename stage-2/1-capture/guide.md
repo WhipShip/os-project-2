@@ -8,11 +8,13 @@ Member 1's part starts with a received Controller Area Network (CAN) message and
 | [capture.cpp](../firmware/src/capture.cpp) | Runs the controller and fills one batch through `collect`. |
 | [batch.hpp](../shared/batch.hpp) | Declares `Batch` and `collect` for both members. |
 | [checks/pack.cpp](../firmware/checks/pack.cpp) | Laptop test of packing and the practice data. |
-| [checks/collect.cpp](../firmware/checks/collect.cpp) | Laptop test of `capture.cpp` with [fake Arduino and driver headers](../firmware/checks/fake/). |
+| [checks/collect.cpp](../firmware/checks/collect.cpp) | Laptop test of `capture.cpp` with a [simulated controller and clock](../firmware/checks/fake/). |
+| [checks/simulate.cpp](../firmware/checks/simulate.cpp) | Laptop demonstration, from simulated CAN messages to serial lines. |
 
 | Check | Status |
 |---|---|
 | Laptop tests of packing and collection | Passed |
+| Laptop simulation, prerecorded and mixed messages | Passed |
 | `field` and `practice` builds | Compile with capture disabled |
 | CAN reception on an isolated bench | Pending |
 | Transmit lock, chip marking and wiring inspection | Pending |
@@ -100,7 +102,22 @@ If this cannot be qualified, select a separate verified switch or use the explic
 
 ## 5 · Test
 
-Run the laptop tests with the commands in the [firmware README](../firmware/README.md#laptop-tests). They compile the real packing and collection code. The collection test replaces only the driver and the clock. It calls the function behind the gate directly, so the gate itself stays disabled. It covers full batches, invalid frames, the deadline, driver errors, cleanup and the disabled gate. It cannot show that the board receives CAN traffic or that the transmitter is off. USB replay does not show this either, because it never uses the transceiver.
+Run the laptop tests and the simulation with the [one command in the firmware README](../firmware/README.md#laptop-tests). They compile the real packing and collection code. The collection test replaces only the driver and the clock. It calls the function behind the gate directly, so the gate itself stays disabled. It covers full batches, invalid frames, the deadline, driver errors, cleanup and the disabled gate. It cannot show that the board receives CAN traffic or that the transmitter is off. USB replay does not show this either, because it never uses the transceiver.
+
+### Simulation
+
+`simulate.cpp` sends messages through a simulated controller into the real collection and packing code, then through the [shared encoder](../../lib/replay/src/) that the board uses for replay. No board, USB cable or CAN bus is involved.
+
+| Step | Expected result |
+|---|---|
+| Production `collect` with the gate disabled | Refused, no driver call |
+| 128 prerecorded messages from `practice.txt` | 1792 record bytes equal to `practice.bin`, 4352 serial bytes equal to `practice.txt` |
+| 128 mixed messages among 40 that must be skipped | Only the 128 valid ones, including ID `0x1C4` in both formats |
+| 60 messages, then silence | Rejected at the 30-second deadline |
+| Driver error on message 41 | Rejected, controller removed |
+| New attempt into the same buffer | 128 records, nothing left from the failure |
+
+The expected bytes come from the practice files, from values written by hand and from a separate check of every field. Time is simulated, so the run takes seconds. The simulation does not cover storage, BOOT or the USB link. `simulate.cpp` calls the encoder directly instead of Member 2's `replay_once`.
 
 ### On the board, with Member 2
 
@@ -111,6 +128,7 @@ Then follow the [team checklist](../shared/checklist.md) for a supervised passiv
 ## Done when
 
 - [x] All packing and simulated collection cases pass and the field build compiles.
+- [x] The simulation reproduces the practice records and serial lines exactly.
 - [x] `collect` matches the agreed header and builds together with `main.cpp`.
 - [ ] The transmit lock and the mode evidence are verified and documented separately.
 - [ ] A quiet desk run on the board times out with no partial save.

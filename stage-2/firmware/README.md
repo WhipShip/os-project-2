@@ -13,26 +13,20 @@ The field build compiles [passive capture](src/capture.cpp) and [frame packing](
 
 ## Laptop tests
 
-These need a C++17 compiler and no board. On Windows, use `g++` and replace `/tmp` with a temporary folder.
-
-[Packing](checks/pack.cpp), including a comparison with the practice data:
+One command builds and runs everything below. It needs Bash and a C++17 compiler, no board. On Windows, use Git Bash with the compiler's folder on `PATH`.
 
 ```bash
-c++ -std=c++17 -Wall -Wextra -Werror -Ilib/replay/src \
-    stage-2/firmware/checks/pack.cpp lib/replay/src/replay.cpp \
-    -o /tmp/cartap-pack
-/tmp/cartap-pack stage-2/firmware/practice.bin stage-2/shared/practice.txt
+bash stage-2/firmware/checks/run.sh
 ```
 
-[Collection](checks/collect.cpp), with a [fake controller and clock](checks/fake/):
+| Part | What it does |
+|---|---|
+| [pack.cpp](checks/pack.cpp) | Tests [packing](include/pack_record.hpp) and compares it with the practice data. |
+| [collect.cpp](checks/collect.cpp) | Tests [collection](src/capture.cpp) against a [simulated controller and clock](checks/fake/). |
+| [simulate.cpp](checks/simulate.cpp) | Demonstrates the whole path, from simulated CAN messages to serial lines. |
 
-```bash
-c++ -std=c++17 -Wall -Wextra -Werror \
-    -Istage-2/firmware/checks/fake -Istage-2/firmware/include \
-    stage-2/firmware/checks/collect.cpp -o /tmp/cartap-collect
-/tmp/cartap-collect
-```
+The run ends with `ALL PASS` and prints its output folder. To choose a folder, add it to the command. The folder then holds `practice.bin`, `practice.txt`, `mixed.bin` and `mixed.txt`. The first two are identical to the team's [practice data](practice.bin). The mixed pair contains standard and extended IDs.
 
-Each run ends with `ALL PASS`. Both tests use the real production code. They cannot prove CAN reception or that the transmitter is physically disabled.
+All three use the real production code. They cannot prove CAN reception or that the transmitter is physically disabled.
 
 **No vehicle connection until the hardware and firmware checks pass.**
