@@ -1,0 +1,7 @@
+/translate
+/check-decoder
+/check-pack
+/check-file
+/check-export
+/checks/existing.bin
+/checks/export-test-*.bin
