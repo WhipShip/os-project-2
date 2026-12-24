@@ -15,6 +15,7 @@ Member 1's part starts with a received Controller Area Network (CAN) message and
 |---|---|
 | Laptop tests of packing and collection | Passed |
 | Laptop simulation, prerecorded and mixed messages | Passed |
+| Simulated serial data through the Linux driver, display and exporter | Passed in an Ubuntu VM |
 | `field` and `practice` builds | Compile with capture disabled |
 | CAN reception on an isolated bench | Pending |
 | Transmit lock, chip marking and wiring inspection | Pending |
@@ -118,6 +119,19 @@ Run the laptop tests and the simulation with the [one command in the firmware RE
 | New attempt into the same buffer | 128 records, nothing left from the failure |
 
 The expected bytes come from the practice files, from values written by hand and from a separate check of every field. Time is simulated, so the run takes seconds. The simulation does not cover storage, BOOT or the USB link. `simulate.cpp` calls the encoder directly instead of Member 2's `replay_once`.
+
+### Linux path with simulated serial data
+
+The simulation's serial output was also replayed in an Ubuntu 26.04 VM with kernel 7.0.0-48, using commit `ee1e22b` and Member 3's exporter at `9f426c0`. A program wrote one line every 100 ms to a virtual serial port. From there everything was real: the kernel line discipline, its CAN interface, the display and `--save 128`.
+
+| Batch | Result |
+|---|---|
+| Prerecorded, twice | Both exports equal `practice.bin` |
+| Mixed standard and extended IDs, twice | Both exports equal the simulated records. `0x1C4` stays distinct in both formats. |
+| Mixed, plus one damaged line | Damaged line rejected, the 128 good frames exported |
+| 60 frames, then silence | Exporter reports failure and leaves no file |
+
+The kernel received exactly 700 frames with every error and drop counter at zero. The display text matched in raw and Toyota mode. This run used no ESP32, USB link, storage or BOOT button, so it does not replace the board checks below.
 
 ### On the board, with Member 2
 
